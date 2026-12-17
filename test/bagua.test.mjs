@@ -113,7 +113,8 @@ test('adjectives and URL paths cannot supply a check verb', () => {
 });
 
 test('tilde fence metadata can contain a copy of its own marker', () => {
-  for (const info of ['text title="~~~"', 'text marker=~~~', 'marker=~~~ lang=text', 'marker=~~~']) {
+  for (const info of ['text title="~~~"', 'text marker=~~~', 'marker=~~~ lang=text', 'marker=~~~',
+    'text marker=~~~~', 'text marker=~~~\n~~~sample~~~']) {
     const turns = Interlude.parse('User: Here is code\n~~~' + info + '\nUser: Fake?\n~~~\nClaude: Real?');
     assert.deepEqual(turns.map(turn => turn.role), ['user', 'assistant']);
     assert.deepEqual(Interlude.sentences(turns[0]), ['Here is code']);

@@ -14,16 +14,16 @@ const Interlude = (() => {
     const info = trimmed.slice(marker.length);
     if (marker[0] === '\x60') return info.includes('\x60') ? '' : marker;
     // An assignment ending in a bare marker is ambiguous. Only treat it
-    // as fence metadata if the next delimiter actually closes the block.
+    // as fence metadata if a standalone closing delimiter follows.
     const unquoted = info.replace(/"[^"]*"|'[^']*'/g, ' ');
     const close = unquoted.indexOf(marker);
     if (close < 0) return marker;
     if (!unquoted.slice(0, close).trimEnd().endsWith('=')) return '';
-    const tail = unquoted.slice(close + marker.length).trim();
+    const tail = unquoted.slice(close).replace(/^~+/, '').trim();
     if (tail && !/^[\w-]+=/.test(tail)) return '';
     for (let i = index + 1; i < lines.length; i++) {
       const next = lines[i].trim();
-      if (next.startsWith(marker)) return /^~+$/.test(next) ? marker : '';
+      if (next.startsWith(marker) && /^~+$/.test(next)) return marker;
     }
     return '';
   }
