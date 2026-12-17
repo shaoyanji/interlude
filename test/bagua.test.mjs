@@ -37,7 +37,7 @@ test('checks and subsequent inferences keep complete source references', () => {
 
 test('a quoted URL followed by a synthesis resolves the question', () => {
   for (const quote of ['"https://example.org."', '“https://example.org.”', '"https://example.org".',
-    "'https://example.org.'", "'https://example.org'."]) {
+    "'https://example.org.'", "'https://example.org'.", "_'https://example.org'_.", '__‘https://example.org’__.']) {
     const result = audit('Is it possible?', 'I checked ' + quote + ' That means it works.');
     assert.deepEqual(result.events.map(event => event.glyph), ['☵', '☱', '☲']);
     assert.equal(result.events[1].source, 'https://example.org');

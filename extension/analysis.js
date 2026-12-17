@@ -49,7 +49,7 @@ const Interlude = (() => {
 
   const segmenter = new Intl.Segmenter('en', {granularity: 'sentence'});
   // Keep apostrophes within paths, but leave closing quotes outside the URL.
-  const urls = /https?:\/\/(?:[^\s)\]}"'”’>]|['’](?=[\p{L}\p{N}_%/~+-]))+/giu;
+  const urls = /https?:\/\/(?:[^\s)\]}"'”’>]|['’](?=[\p{L}\p{N}%/~+-]|_+[\p{L}\p{N}]))+/giu;
   function sentences(turn) {
     let fence = '';
     return turn.text.split(/\n+/).flatMap(line => {
