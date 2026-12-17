@@ -316,8 +316,11 @@ $('revise').onsubmit = event => {
     if (value !== (Array.isArray(current) ? current.join('\n') : current)) editedFields.add(key);
     result.summary[key] = Array.isArray(result.summary[key]) ? value.split('\n').map(line => line.trim()).filter(Boolean) : value;
   }
-  if (result.summary.goal !== previousGoal && !plan.history && $('goals').value === previousGoal) {
-    $('goals').value = result.summary.goal;
+  const goals = getPlan().goals;
+  const linked = previousGoal ? goals.length === 1 && goals[0] === previousGoal : !goals.length;
+  if (result.summary.goal !== previousGoal && !plan.history && linked) {
+    plan.goals = result.summary.goal ? [result.summary.goal] : [];
+    $('goals').value = planText(plan.goals);
   }
   renderSummary();
   $('editor').close();

@@ -213,3 +213,18 @@ test('nested Markdown fences keep code out of the audit and preserve following p
     assert.deepEqual(packet().summary.questions, ['Real question?']);
   }
 });
+
+test('summary revisions follow quoted goals unless the brief was separately customized', t => {
+  const {field, ingest, packet, submit} = workspace(t);
+  ingest('User: "I want a garden."');
+  assert.deepEqual(packet().goals, ['"I want a garden."']);
+  field('edit').onclick();
+  field('goal').value = '"I want a greenhouse."';
+  submit('revise');
+  assert.deepEqual(packet().goals, ['"I want a greenhouse."']);
+  field('goals').value = 'Keep this';
+  field('edit').onclick();
+  field('goal').value = 'Different goal';
+  submit('revise');
+  assert.deepEqual(packet().goals, ['Keep this']);
+});
