@@ -228,3 +228,11 @@ test('summary revisions follow quoted goals unless the brief was separately cust
   submit('revise');
   assert.deepEqual(packet().goals, ['Keep this']);
 });
+
+test('leading speaker-like comments do not turn a YAML packet into a transcript', t => {
+  const {ingest, packet} = workspace(t);
+  ingest('# User: kickoff notes\n# Notes\n---\n' + write(example, 'yaml'));
+  assert.deepEqual(packet(), example);
+  ingest('# User: I want an example.\nClaude: Here it is.\n~~~yaml\n' + write(example, 'yaml') + '\n~~~');
+  assert.equal(packet().signals.messages, 2);
+});
