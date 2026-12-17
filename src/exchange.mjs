@@ -47,8 +47,9 @@ export function read(text, format, {allowTranscript = false} = {}) {
   if (Array.isArray(data) || Array.isArray(data?.messages) || Array.isArray(data?.chat_messages)) {
     if (!data.format) return { messages: data };
   }
-  // An ambiguous heading permits prose, but a declared packet must validate.
-  if (allowTranscript && !Object.hasOwn(data ?? {}, 'format')) return null;
+  // A settings example can also declare a format. Only Interlude packets
+  // take precedence over a speaker heading in automatic mode.
+  if (allowTranscript && !/^interlude\//i.test(data?.format)) return null;
   if (data?.format === 'interlude/1' || data?.format === 'interlude/2') {
     data.format = 'interlude/3';
     data.phase = 'resume';

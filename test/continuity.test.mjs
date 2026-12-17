@@ -262,6 +262,15 @@ test('commented packets keep validation errors in the open import dialog', t => 
   }
 });
 
+test('ordinary format settings in headed dialogue are not packet declarations', t => {
+  const {ingest, packet} = workspace(t);
+  for (const setting of ['format = "markdown"', 'format = "json"']) {
+    ingest('# User: I want to write notes.\n# Claude: Try this setting.\n' + setting);
+    assert.equal(packet().signals.messages, 2);
+    assert.deepEqual(packet().goals, ['I want to write notes.']);
+  }
+});
+
 test('Markdown speaker headings and bullets keep fenced examples in the transcript', t => {
   const {ingest, packet} = workspace(t);
   for (const opening of ['- I want an example.', 'Notes: I want an example.']) {
