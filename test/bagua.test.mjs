@@ -52,6 +52,22 @@ test('apostrophes inside URL paths survive validation and synthesis', () => {
   }
 });
 
+test('a named check takes precedence over a link mentioned in passing', () => {
+  const url = "https://example.org/O'Brien/report?draft=1";
+  for (const [check, source] of [
+    ['I checked ' + url, url],
+    ['I verified ' + url, url],
+    ['I verified against “' + url + '”', url],
+    ['I checked with test.results.csv', 'test.results.csv'],
+    ['I checked test.results.csv instead of https://other.org', 'test.results.csv']
+  ]) {
+    const result = audit('Is it possible?', 'After reading https://other.org, ' + check + '. That means it works.');
+    assert.deepEqual(result.events.map(event => event.glyph), ['☵', '☱', '☲']);
+    assert.equal(result.events[1].source, source);
+    assert.equal(result.events[2].source, source);
+  }
+});
+
 test('tilde fence metadata can contain a copy of its own marker', () => {
   const turns = Interlude.parse('User: Here is code\n~~~text title="~~~"\nUser: Fake?\n~~~\nClaude: Real?');
   assert.deepEqual(turns.map(turn => turn.role), ['user', 'assistant']);
