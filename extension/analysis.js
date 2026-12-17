@@ -174,6 +174,10 @@ const Interlude = (() => {
     };
   }
 
-  return {parse, speaker, entropy, analyze, handoff, sentences, commitment, excerpt};
+  function startsWithSpeaker(text) {
+    return label.test(text.split(/\r?\n/, 1)[0]);
+  }
+
+  return {parse, speaker, startsWithSpeaker, entropy, analyze, handoff, sentences, commitment, excerpt};
 })();
 if (typeof module !== 'undefined') module.exports = Interlude;

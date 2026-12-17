@@ -815,6 +815,7 @@ $('library').onclick = () => {
 };
 
 function detect(text) {
+  if (Interlude.startsWithSpeaker(text)) return 'text';
   if (/^(?:\{|\[\s*(?:\{|\]))/.test(text)) return 'json';
   if (/^(?:\[\[(?:messages|chat_messages)\]\]|(?:format|messages|chat_messages)\s*=)/m.test(text)) return 'toml';
   if (/^(?:goals|history|messages|chat_messages)?\[\d+\]/m.test(text)) return 'toon';

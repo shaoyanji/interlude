@@ -193,3 +193,11 @@ test('dialogue examples inside messages stay with their original speaker', t => 
   assert.equal(packet().signals.messages, 2);
   assert.equal(packet().summary.goal, 'I want a rabbit.');
 });
+
+test('speaker-labelled transcripts take precedence over embedded packet examples', t => {
+  const {ingest, packet} = workspace(t);
+  for (const snippet of ['format = "interlude/3"', 'goals[1]: Example', 'format: interlude/3']) {
+    ingest('**User:** I want to export.\nClaude: Example\n~~~\n' + snippet + '\n~~~');
+    assert.equal(packet().signals.messages, 2);
+  }
+});
