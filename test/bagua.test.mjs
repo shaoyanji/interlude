@@ -93,6 +93,25 @@ test('file checks omit prose after Windows paths and non-ASCII filenames', () =>
   }
 });
 
+test('adjectives and URL paths cannot supply a check verb', () => {
+  for (const description of [
+    'I saw pre-checked boxes.',
+    'I saw https://example.org/checked boxes here.',
+    'The link https://example.org/cross-checked opens a page.'
+  ]) {
+    const result = audit('Is it possible?', description, 'That means it works.');
+    assert.equal(result.pending.length, 1, description);
+    assert.equal(result.events.at(-1).status, 'blocked');
+    assert.equal(result.events.some(event => event.glyph === '☱'), false);
+  }
+  const link = 'https://example.org/checked';
+  for (const check of [link, 'Source: ' + link, 'I checked ' + link, link + ' was checked.', link + ' shows 5pm.']) {
+    const result = audit('Is it possible?', check, 'That means it works.');
+    assert.equal(result.pending.length, 0, check);
+    assert.equal(result.events.at(-1).source, link);
+  }
+});
+
 test('tilde fence metadata can contain a copy of its own marker', () => {
   for (const info of ['text title="~~~"', 'text marker=~~~', 'marker=~~~ lang=text', 'marker=~~~']) {
     const turns = Interlude.parse('User: Here is code\n~~~' + info + '\nUser: Fake?\n~~~\nClaude: Real?');

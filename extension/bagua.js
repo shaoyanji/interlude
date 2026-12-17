@@ -22,15 +22,21 @@ const Bagua = (() => {
   const tension = /\b(?:still (?:blocked|stuck|unclear|unsure|waiting)|remains? (?:open|unresolved)|same (?:issue|problem)|unresolved|blocker|keeps? happening)\b/i;
   const final = /\b(?:in conclusion|we conclude|i conclude|conclusively|the answer is|final (?:answer|decision|conclusion)|this confirms|definitely|certainly|confirmed that)\b/i;
   const citation = /\b(?:[\w-]+\.)+(?:csv|pdf|json|txt|log|md)\b|\b(?:calendar|journal|diary|log|tracker|report|survey|test suite|tests?|study|records?|measurements?|analytics|spreadsheet|benchmark|notes|documentation) (?:shows?|showed|says?|lists?|reports?|records?|confirms?|passed|failed|found|returned|logged)\b/i;
-  const checkCue = /\b(?:checked\s+(?:(?:it\s+)?(?:with|against)\s+)?|verified\s+(?:(?:using|with|against)\s+|(?=https?:\/\/))|ran\s+(?!out\b))/i;
-  const attribution = /\b(?:according to\b|source:|tool:)\s*/i;
+  const checkCue = /(?<!\S)(?:(?:cross-|double-)?checked(?:\s+(?:(?:it\s+)?(?:with|against)\s+)?|(?=[.!?]?$))|verified\s+(?:(?:using|with|against)\s+|(?=https?:\/\/))|ran\s+(?!out\b))/i;
+  const attribution = /(?<!\S)(?:according to\b|source:|tool:)\s*/i;
   const namedFile = /^(?:[a-z]:)?[\p{L}\p{M}\p{N}_.\/\\-]+\.[\p{L}\p{N}_-]+(?=\s|[.,;!?]|$)/iu;
   const namedSource = /^(?:[^,;.!?\n]|\.(?=\w)){2,72}/;
-  function provenance(text) {
+  function provenance(text, inferCheck = false) {
     const cue = text.match(checkCue) || text.match(attribution);
+    if (!cue && inferCheck) {
+      // A standalone link is a citation. In prose, use the same reporting
+      // verbs for links as for documents, ignoring words in the URL itself.
+      const prose = text.replace(textTools.urls, 'report');
+      if (prose !== text && !citation.test(prose) && /[\p{L}\p{N}]/u.test(text.replace(textTools.urls, ''))) return '';
+    }
     const reference = cue ? text.slice(cue.index + cue[0].length) : text;
     // Only carry a URL across a passive verb when it ends the subject.
-    const subject = cue && text.slice(0, cue.index).match(/^(.*?)\s+(?:was|were|is|are|been)\s+(?:cross-)?$/i);
+    const subject = cue && text.slice(0, cue.index).match(/^(.*?)\s+(?:was|were|is|are|been)\s+$/i);
     const subjectLink = subject?.[1].match(textTools.urls)?.at(-1);
     const passiveLink = subjectLink && subject[1].replace(/["'”’)>]+$/, '').endsWith(subjectLink) ? subjectLink : '';
     const source = (cue && reference.match(namedFile)?.[0]) || reference.match(textTools.urls)?.[0] ||
@@ -87,7 +93,7 @@ const Bagua = (() => {
     if (textTools.commitment(text)) return '☳';
     if (final.test(text)) return '☰';
     if (synthesis.test(text)) return '☲';
-    if (provenance(text)) return '☱';
+    if (provenance(text, true)) return '☱';
     return '';
   }
 
