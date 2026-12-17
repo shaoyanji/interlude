@@ -148,6 +148,19 @@ test('Markdown styling preserves check verbs, named sources and links', () => {
   assert.equal(audit('Is there time?', 'I bookmarked ' + link + '.', 'That means it fits.').pending.length, 1);
 });
 
+test('Markdown evidence retains balanced URL parentheses through synthesis', () => {
+  for (const url of ['https://example.org/wiki/Time_(calendar)',
+    'https://example.org/a(b(c)d)/log?rev=1.5#data', 'https://example.org/(one)/(two)']) {
+    for (const check of ['[Calendar](' + url + ')', '[Calendar](' + url + ') shows 5pm.',
+      'I checked (' + url + ').']) {
+      const result = audit('Is there time?', check, 'That means it fits.');
+      assert.equal(result.pending.length, 0, check);
+      assert.equal(result.events[1].source, url);
+      assert.equal(result.events[2].source, url);
+    }
+  }
+});
+
 test('tilde fence metadata can contain a copy of its own marker', () => {
   for (const info of ['text title="~~~"', 'text marker=~~~', 'marker=~~~ lang=text', 'marker=~~~',
     'text marker=~~~~', 'text marker=~~~\n~~~sample~~~']) {

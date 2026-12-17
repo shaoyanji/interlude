@@ -30,7 +30,7 @@ const Bagua = (() => {
   function provenance(passage, inferCheck = false) {
     // Interpret the destination of a Markdown citation and the words inside
     // emphasis. The original passage stays intact for the transcript.
-    const text = passage.replace(/\[[^\]\n]*\]\((https?:\/\/[^\s)]+)\)/gi, '$1')
+    const text = passage.replace(/\[[^\]\n]*\]\((https?:\/\/\S+)\)/gi, '$1')
       .replace(/(?<!\S)(\*{1,3}|_{1,3})(\S.*?)\1(?=[\s.,;:!?]|$)/g, '$2')
       .replace(/^(?:\*{1,3}|_{2,3})(?=\S)/, '');
     // Inline code can name a file after a check, but cannot supply the verb.
@@ -40,15 +40,15 @@ const Bagua = (() => {
     if (!cue && inferCheck) {
       // A standalone link is a citation. In prose, use the same reporting
       // verbs for links as for documents, ignoring words in the URL itself.
-      const prose = text.replace(textTools.urls, 'report');
-      if (prose !== text && !citation.test(prose) && /[\p{L}\p{N}]/u.test(text.replace(textTools.urls, ''))) return '';
+      const prose = textTools.replaceUrls(text, () => 'report');
+      if (prose !== text && !citation.test(prose) && /[\p{L}\p{N}]/u.test(textTools.replaceUrls(text, () => ''))) return '';
     }
     const afterCue = cue ? text.slice(cue.index + cue[0].length).replace(/(\x60+)(.*?)\1/g, '$2') : text;
     const preposition = cue && afterCue.match(comparison);
     const reference = preposition ? afterCue.slice(preposition[0].length) : afterCue;
     const passive = cue && text.slice(0, cue.index).match(/^(.*?)\s+(?:was|were|is|are|been)\s+$/i);
     const subject = passive?.[1].split(/[,;]\s+/).at(-1);
-    const subjectLink = subject?.match(textTools.urls)?.at(-1);
+    const subjectLink = subject && textTools.urlsIn(subject).at(-1);
     let source;
     if (subject && !preposition) {
       // With no explicit comparison, the source precedes the passive verb.
@@ -56,7 +56,7 @@ const Bagua = (() => {
       source = subjectLink || subject.match(citation)?.[0] || '';
     } else {
       const directLink = subjectLink && subject.replace(/["'”’)>]+$/, '').endsWith(subjectLink);
-      source = (cue && reference.match(namedFile)?.[0]) || reference.match(textTools.urls)?.[0] ||
+      source = (cue && reference.match(namedFile)?.[0]) || textTools.urlsIn(reference)[0] ||
         (directLink && subjectLink) || (cue && reference.match(namedSource)?.[0]) || text.match(citation)?.[0] || '';
     }
     return source.replace(/ (?:shows?|says?|lists?|reports?|confirms?|records?|returned|found|showed)$/i, '')
@@ -106,7 +106,7 @@ const Bagua = (() => {
     if (suspect.test(text)) return '☱';
     if (invalid.test(text)) return '☶';
     if (tension.test(text)) return '☴';
-    if (uncertain.test(text.replace(textTools.urls, ''))) return '☵';
+    if (uncertain.test(textTools.replaceUrls(text, () => ''))) return '☵';
     if (explicit) return explicit;
     if (textTools.commitment(text)) return '☳';
     if (final.test(text)) return '☰';

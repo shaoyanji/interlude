@@ -271,6 +271,16 @@ test('ordinary format settings in headed dialogue are not packet declarations', 
   }
 });
 
+test('all formats retain parentheses in the exported evidence URL', t => {
+  const {ingest, data} = workspace(t);
+  const url = 'https://example.org/wiki/Time_(calendar)?week=1';
+  ingest('User: Is there time?\nClaude: [Calendar](' + url + ') shows 5pm. That means it fits.');
+  for (const format of Object.keys(formats)) {
+    const {packet} = read(data(format), format);
+    assert.equal(packet.bagua.grounding[0].source, url);
+  }
+});
+
 test('a mistyped handoff version leaves the active workspace intact', t => {
   const {field, ingest, packet, submit} = workspace(t);
   ingest('User: I want to keep this unsaved goal.');
