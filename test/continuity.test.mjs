@@ -271,6 +271,17 @@ test('ordinary format settings in headed dialogue are not packet declarations', 
   }
 });
 
+test('Messages headings in pasted dialogue leave the real turns intact', t => {
+  const {ingest, packet} = workspace(t);
+  for (const heading of ['Messages:', 'messages:', '## Messages:']) {
+    ingest(heading + '\n\nUser: I want to write notes.\nClaude: Start today.');
+    assert.equal(packet().signals.messages, 2);
+    assert.deepEqual(packet().goals, ['I want to write notes.']);
+  }
+  ingest('messages:\n  - role: user\n    content: I want to write notes.');
+  assert.equal(packet().signals.messages, 1);
+});
+
 test('all formats retain parentheses in the exported evidence URL', t => {
   const {ingest, data} = workspace(t);
   const url = 'https://example.org/wiki/Time_(calendar)?week=1';
