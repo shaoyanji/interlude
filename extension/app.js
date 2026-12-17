@@ -263,13 +263,11 @@ $('ingest').onsubmit = event => {
   event.preventDefault();
   try {
     const content = $('transcript').value.trim();
-    const format = $('inputFormat').value === 'auto' ? detect(content) : $('inputFormat').value;
-    const parsed = format === 'text' ? null : Exchange.read(content, format);
-    if (parsed?.packet) {
+    const {format, packet, text} = readInput(content, $('inputFormat').value);
+    if (packet) {
       if (inputMode !== 'new') throw new Error('Choose New conversation to open a packet. This view takes a transcript.');
-      loadPacket(parsed.packet, format);
+      loadPacket(packet, format);
     } else {
-      const text = parsed ? importMessages(parsed.messages) : content;
       if (!Interlude.parse(text).length) throw new Error('Include at least one message with text.');
       let keep = null;
       if (inputMode === 'next') keep = {plan: Exchange.advance(currentPacket())};
@@ -817,16 +815,24 @@ $('library').onclick = () => {
   }
 };
 
-function detect(text) {
-  if (Interlude.startsWithSpeaker(text)) {
-    if (!text.startsWith('#')) return 'text';
-    // Leading headings can be packet comments. Only look for format markers
-    // before the first code example or unambiguous speaker turn.
-    const lines = text.split(/\r?\n/);
-    const boundary = lines.findIndex(line => /^\s*(?:~{3,}|\x60{3,})/.test(line) ||
-      (!line.trimStart().startsWith('#') && Interlude.startsWithSpeaker(line)));
-    if (boundary >= 0) text = lines.slice(0, boundary).join('\n');
+function readInput(content, choice) {
+  const format = choice === 'auto' ? detect(content) : choice;
+  if (format === 'text') return {text: content};
+  try {
+    const {packet, messages} = Exchange.read(content, format);
+    return packet ? {packet, format} : {text: importMessages(messages)};
+  } catch (error) {
+    // A speaker heading can also be a packet comment. Prefer structured
+    // data only if the entire input decodes as a packet or message list.
+    if (choice === 'auto' && content.startsWith('#') && Interlude.startsWithSpeaker(content)) {
+      return {text: content};
+    }
+    throw error;
   }
+}
+
+function detect(text) {
+  if (!text.startsWith('#') && Interlude.startsWithSpeaker(text)) return 'text';
   if (/^(?:\{|\[\s*(?:\{|\]))/.test(text)) return 'json';
   if (/^(?:\[\[(?:messages|chat_messages)\]\]|(?:format|messages|chat_messages)\s*=)/m.test(text)) return 'toml';
   if (/^(?:goals|history|messages|chat_messages)?\[\d+\]/m.test(text)) return 'toon';

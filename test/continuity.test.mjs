@@ -233,8 +233,19 @@ test('leading speaker-like comments do not turn a YAML packet into a transcript'
   const {ingest, packet} = workspace(t);
   ingest('# User: kickoff notes\n# Notes\n---\n' + write(example, 'yaml'));
   assert.deepEqual(packet(), example);
+  const {format, ...rest} = example;
+  const reordered = {...rest, goals: ['Claude: Plan a trip\nUser: Go by train'], format};
+  ingest('# User: kickoff notes\n' + write(reordered, 'yaml'));
+  assert.deepEqual(packet(), reordered);
   ingest('# User: I want an example.\nClaude: Here it is.\n~~~yaml\n' + write(example, 'yaml') + '\n~~~');
   assert.equal(packet().signals.messages, 2);
+});
+
+test('an unfenced messages example in a Markdown reply stays in the transcript', t => {
+  const {ingest, packet} = workspace(t);
+  ingest('## User\nI want an example.\n## Claude\nHere is one.\nmessages:\n- role: user\n  content: Hi');
+  assert.equal(packet().signals.messages, 2);
+  assert.equal(packet().summary.goal, 'I want an example.');
 });
 
 test('Markdown speaker headings and bullets keep fenced examples in the transcript', t => {
