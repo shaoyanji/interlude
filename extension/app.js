@@ -241,9 +241,14 @@ function load(text, name, demo = false, saved = null) {
 function inputDialog(mode) {
   inputMode = mode;
   $('inputTitle').textContent = {new: 'New conversation', edit: 'Edit transcript', next: 'Add next round'}[mode];
-  $('inputFormat').value = mode === 'edit' ? 'text' : 'auto';
   $('name').value = mode === 'new' ? '' : title;
-  $('transcript').value = mode === 'edit' ? original : '';
+  if (mode === 'edit' && Array.isArray(original)) {
+    $('inputFormat').value = 'json';
+    $('transcript').value = JSON.stringify(original, null, 2);
+  } else {
+    $('inputFormat').value = mode === 'edit' ? 'text' : 'auto';
+    $('transcript').value = mode === 'edit' ? original : '';
+  }
   $('problem').textContent = '';
   $('replace').textContent = {
     new: 'Opening a conversation replaces unsaved work.',
@@ -739,8 +744,8 @@ function importMessages(data) {
     if (typeof body !== 'string' || !body.trim() || !/^(human|user|assistant|claude|you|me|chatgpt|deepseek|gemini)$/i.test(role)) {
       throw new Error('Each message needs a speaker and text.');
     }
-    return role + ': ' + body;
-  }).join('\n\n');
+    return {role: Interlude.speaker(role), text: body.trim()};
+  });
 }
 
 $('import').onclick = () => $('file').click();

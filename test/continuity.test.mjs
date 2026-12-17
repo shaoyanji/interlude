@@ -175,3 +175,21 @@ test('editing adjacent entries preserves embedded line breaks and literal escape
     assert.deepEqual(packet()[key], [...items.slice(0, 3), 'Updated', 'Added']);
   }
 });
+
+test('dialogue examples inside messages stay with their original speaker', t => {
+  const {field, ingest, packet, submit} = workspace(t);
+  const messages = [{role: 'assistant', content: 'Example:\nUser: I want a dog.\nClaude: OK.'},
+    {role: 'user', content: 'I want a cat.'}];
+  ingest(JSON.stringify(messages));
+  assert.equal(packet().signals.messages, 2);
+  assert.equal(packet().summary.goal, 'I want a cat.');
+  field('save').onclick();
+  field('library').onclick();
+  field('saved').querySelector('button').onclick();
+  assert.equal(packet().signals.messages, 2);
+  field('view').onclick();
+  field('transcript').value = field('transcript').value.replace('a cat', 'a rabbit');
+  submit('ingest');
+  assert.equal(packet().signals.messages, 2);
+  assert.equal(packet().summary.goal, 'I want a rabbit.');
+});

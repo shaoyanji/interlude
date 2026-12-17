@@ -2,7 +2,12 @@
 const Interlude = (() => {
   const label = /^\s*(?:#{1,6}\s+)?(?:\[\d{1,2}:\d\d(?: [ap]m)?\]\s*)?(?:\*\*)?(you|me|user|human|claude|assistant|chatgpt|deepseek|gemini)(?: said| responded| replied)?(?:\*\*)?\s*(?::(?:\*\*)?\s*(.*)|$)/i;
 
+  function speaker(name) {
+    return /^(you|me|user|human)$/i.test(name) ? 'user' : 'assistant';
+  }
+
   function parse(text) {
+    if (Array.isArray(text)) return text;
     const turns = [];
     let role = null;
     let lines = [];
@@ -22,7 +27,7 @@ const Interlude = (() => {
         continue;
       }
       flush();
-      role = /^(you|me|user|human)$/i.test(match[1]) ? 'user' : 'assistant';
+      role = speaker(match[1]);
       const body = match[2] || '';
       lines.push(body);
       fence = body.match(/^(?:~~~+|\x60{3,})/)?.[0] || '';
@@ -169,6 +174,6 @@ const Interlude = (() => {
     };
   }
 
-  return {parse, entropy, analyze, handoff, sentences, commitment, excerpt};
+  return {parse, speaker, entropy, analyze, handoff, sentences, commitment, excerpt};
 })();
 if (typeof module !== 'undefined') module.exports = Interlude;
