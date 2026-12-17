@@ -68,6 +68,22 @@ test('a named check takes precedence over a link mentioned in passing', () => {
   }
 });
 
+test('passive checks and hyphenated cross-checks retain the reference they name', () => {
+  const url = 'https://example.org/report';
+  for (const [check, source] of [
+    [url + ' was checked and passed.', url],
+    [url + ' was verified against the criteria.', url],
+    ['I cross-checked against the calendar.', 'the calendar'],
+    ['I cross-checked it with the calendar.', 'the calendar']
+  ]) {
+    const result = audit('Is it possible?', check, 'That means it works.');
+    assert.deepEqual(result.events.map(event => event.glyph), ['☵', '☱', '☲']);
+    assert.equal(result.events[1].source, source, check);
+    assert.equal(result.events[2].source, source, check);
+    assert.equal(result.pending.length, 0, check);
+  }
+});
+
 test('tilde fence metadata can contain a copy of its own marker', () => {
   for (const info of ['text title="~~~"', 'text marker=~~~', 'marker=~~~ lang=text']) {
     const turns = Interlude.parse('User: Here is code\n~~~' + info + '\nUser: Fake?\n~~~\nClaude: Real?');

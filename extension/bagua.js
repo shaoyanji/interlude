@@ -22,15 +22,18 @@ const Bagua = (() => {
   const tension = /\b(?:still (?:blocked|stuck|unclear|unsure|waiting)|remains? (?:open|unresolved)|same (?:issue|problem)|unresolved|blocker|keeps? happening)\b/i;
   const final = /\b(?:in conclusion|we conclude|i conclude|conclusively|the answer is|final (?:answer|decision|conclusion)|this confirms|definitely|certainly|confirmed that)\b/i;
   const citation = /\b(?:[\w-]+\.)+(?:csv|pdf|json|txt|log|md)\b|\b(?:calendar|journal|diary|log|tracker|report|survey|test suite|tests?|study|records?|measurements?|analytics|spreadsheet|benchmark|notes|documentation) (?:shows?|showed|says?|lists?|reports?|records?|confirms?|passed|failed|found|returned|logged)\b/i;
-  const checkCue = /(?:^|\s)(?:checked\s+(?:with\s+)?|verified\s+(?:(?:using|with|against)\s+|(?=https?:\/\/))|ran\s+(?!out\b))/i;
+  const checkCue = /\b(?:checked\s+(?:(?:it\s+)?(?:with|against)\s+)?|verified\s+(?:(?:using|with|against)\s+|(?=https?:\/\/))|ran\s+(?!out\b))/i;
   const attribution = /\b(?:according to\b|source:|tool:)\s*/i;
   const namedFile = /^[\w./-]+\.\w[\w-]*(?=\s|[.,;!?]|$)/;
   const namedSource = /^(?:[^,;.!?\n]|\.(?=\w)){2,72}/;
   function provenance(text) {
     const cue = text.match(checkCue) || text.match(attribution);
     const reference = cue ? text.slice(cue.index + cue[0].length) : text;
+    const subject = cue ? text.slice(0, cue.index) : '';
+    const passiveLink = /\b(?:was|were|is|are|been)\s+(?:cross-)?$/i.test(subject)
+      ? subject.match(textTools.urls)?.at(-1) : '';
     const source = (cue && reference.match(namedFile)?.[0]) || reference.match(textTools.urls)?.[0] ||
-      (cue && reference.match(namedSource)?.[0]) || text.match(citation)?.[0] || '';
+      passiveLink || (cue && reference.match(namedSource)?.[0]) || text.match(citation)?.[0] || '';
     return source.replace(/ (?:shows?|says?|lists?|reports?|confirms?|records?|returned|found|showed)$/i, '')
       .replace(/[.,;]+$/, '').trim();
   }
