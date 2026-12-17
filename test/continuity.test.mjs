@@ -281,6 +281,17 @@ test('Messages headings in pasted dialogue leave the real turns intact', t => {
   }
   ingest('messages:\n  - role: user\n    content: I want to write notes.');
   assert.equal(packet().signals.messages, 1);
+  ingest('# Messages:\n# User: I want to write notes.\n# Claude: Start today.');
+  assert.equal(packet().signals.messages, 2);
+  assert.deepEqual(packet().goals, ['I want to write notes.']);
+});
+
+test('Messages and speaker comments preserve the complete handoff in auto mode', t => {
+  const {ingest, packet} = workspace(t);
+  for (const format of ['yaml', 'toml']) {
+    ingest('# Messages:\n# User: kickoff notes\n' + write(example, format));
+    assert.deepEqual(packet(), example);
+  }
 });
 
 test('all formats retain parentheses in the exported evidence URL', t => {

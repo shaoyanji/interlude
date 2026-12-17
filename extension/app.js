@@ -818,7 +818,8 @@ $('library').onclick = () => {
 function readInput(content, choice) {
   if (choice === 'auto') {
     const dialogue = content.replace(/^(?:#{1,6}\s+)?messages:[ \t]*\r?\n\s*/i, '');
-    if (dialogue !== content && Interlude.startsWithSpeaker(dialogue)) return {text: dialogue};
+    // A Markdown speaker heading can also be a YAML or TOML comment.
+    if (dialogue !== content && Interlude.startsWithSpeaker(dialogue)) content = dialogue;
   }
   const format = choice === 'auto' ? detect(content) : choice;
   if (format === 'text') return {text: content};
