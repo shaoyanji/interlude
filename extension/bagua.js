@@ -26,7 +26,12 @@ const Bagua = (() => {
   const attribution = /(?<!\S)(?:according to\b|source:|tool:)\s*/i;
   const namedFile = /^(?:[a-z]:)?[\p{L}\p{M}\p{N}_.\/\\-]+\.[\p{L}\p{N}_-]+(?=\s|[.,;!?]|$)/iu;
   const namedSource = /^(?:[^,;.!?\n]|\.(?=\w)){2,72}/;
-  function provenance(text, inferCheck = false) {
+  function provenance(passage, inferCheck = false) {
+    // Interpret the destination of a Markdown citation and the words inside
+    // emphasis. The original passage stays intact for the transcript.
+    const text = passage.replace(/\[[^\]\n]*\]\((https?:\/\/[^\s)]+)\)/gi, '$1')
+      .replace(/(?<!\S)(\*{1,3}|_{1,3}|\x60+)(\S.*?)\1(?=[\s.,;:!?]|$)/g, '$2')
+      .replace(/^(?:\*{1,3}|_{2,3})(?=\S)/, '');
     const cue = text.match(checkCue) || text.match(attribution);
     if (!cue && inferCheck) {
       // A standalone link is a citation. In prose, use the same reporting

@@ -112,6 +112,25 @@ test('adjectives and URL paths cannot supply a check verb', () => {
   }
 });
 
+test('Markdown styling preserves check verbs, named sources and links', () => {
+  const url = 'https://example.org/calendar?week=1';
+  const link = '[Calendar](' + url + ')';
+  for (const [check, source] of [
+    [link, url],
+    [link + ' shows 5pm.', url],
+    ['**Checked against the calendar.**', 'the calendar'],
+    ['**Source:** the calendar.', 'the calendar'],
+    ['I **checked** ' + link + '.', url],
+    ['__Source:__ **the calendar**.', 'the calendar']
+  ]) {
+    const result = audit('Is there time?', check, 'That means it fits.');
+    assert.equal(result.pending.length, 0, check);
+    assert.equal(result.events[1].source, source, check);
+    assert.equal(result.events[2].source, source, check);
+  }
+  assert.equal(audit('Is there time?', 'I bookmarked ' + link + '.', 'That means it fits.').pending.length, 1);
+});
+
 test('tilde fence metadata can contain a copy of its own marker', () => {
   for (const info of ['text title="~~~"', 'text marker=~~~', 'marker=~~~ lang=text', 'marker=~~~',
     'text marker=~~~~', 'text marker=~~~\n~~~sample~~~']) {
