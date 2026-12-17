@@ -31,6 +31,7 @@ const Bagua = (() => {
     // Interpret the destination of a Markdown citation and the words inside
     // emphasis. The original passage stays intact for the transcript.
     const text = passage.replace(/\[[^\]\n]*\]\((https?:\/\/\S+)\)/gi, '$1')
+      .replace(/(\x60+)(https?:\/\/[^\s\x60]+)\1/gi, '$2')
       .replace(/(?<!\S)(\*{1,3}|_{1,3})(\S.*?)\1(?=[\s.,;:!?]|$)/g, '$2')
       .replace(/^(?:\*{1,3}|_{2,3})(?=\S)/, '');
     // Inline code can name a file after a check, but cannot supply the verb.

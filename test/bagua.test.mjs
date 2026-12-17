@@ -140,6 +140,9 @@ test('Markdown styling preserves check verbs, named sources and links', () => {
     ['**Source:** the calendar.', 'the calendar'],
     ['I **checked** ' + link + '.', url],
     ['I checked \x60results.csv\x60.', 'results.csv'],
+    ['I verified \x60' + url + '\x60.', url],
+    ['\x60' + url + '\x60 was checked.', url],
+    ['\x60\x60' + url + '\x60\x60 was checked and passed.', url],
     ['__Source:__ **the calendar**.', 'the calendar']
   ]) {
     const result = audit('Is there time?', check, 'That means it fits.');

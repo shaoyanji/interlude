@@ -59,7 +59,7 @@ const Interlude = (() => {
 
   const segmenter = new Intl.Segmenter('en', {granularity: 'sentence'});
   // Keep apostrophes within paths, but leave closing quotes outside the URL.
-  const urlCandidates = /https?:\/\/(?:[^\s\]}"'”’>]|['’](?=[\p{L}\p{N}%/~+-]|_+[\p{L}\p{N}]))+/giu;
+  const urlCandidates = /https?:\/\/(?:[^\s\]}"'”’>\x60]|['’](?=[\p{L}\p{N}%/~+-]|_+[\p{L}\p{N}]))+/giu;
 
   // Parentheses inside the address belong to it. A closing parenthesis
   // outside those pairs belongs to the surrounding prose or Markdown.
