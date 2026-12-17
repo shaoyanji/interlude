@@ -818,17 +818,10 @@ $('library').onclick = () => {
 function readInput(content, choice) {
   const format = choice === 'auto' ? detect(content) : choice;
   if (format === 'text') return {text: content};
-  try {
-    const {packet, messages} = Exchange.read(content, format);
-    return packet ? {packet, format} : {text: importMessages(messages)};
-  } catch (error) {
-    // A speaker heading can also be a packet comment. Prefer structured
-    // data only if the entire input decodes as a packet or message list.
-    if (choice === 'auto' && content.startsWith('#') && Interlude.startsWithSpeaker(content)) {
-      return {text: content};
-    }
-    throw error;
-  }
+  const allowTranscript = choice === 'auto' && content.startsWith('#') && Interlude.startsWithSpeaker(content);
+  const parsed = Exchange.read(content, format, {allowTranscript});
+  if (!parsed) return {text: content};
+  return parsed.packet ? {packet: parsed.packet, format} : {text: importMessages(parsed.messages)};
 }
 
 function detect(text) {

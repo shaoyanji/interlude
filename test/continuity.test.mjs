@@ -248,6 +248,20 @@ test('an unfenced messages example in a Markdown reply stays in the transcript',
   assert.equal(packet().summary.goal, 'I want an example.');
 });
 
+test('commented packets keep validation errors in the open import dialog', t => {
+  const {field, submit} = workspace(t);
+  for (const format of ['yaml', 'toml']) {
+    field('new').onclick();
+    const content = '# User: plan\n' + formats[format].dump({...example, goals: []});
+    field('transcript').value = content;
+    submit('ingest');
+    assert.match(field('problem').textContent, /goals.*schema/);
+    assert.equal(field('inputDialog').open, true);
+    assert.equal(field('transcript').value, content);
+    field('inputDialog').close();
+  }
+});
+
 test('Markdown speaker headings and bullets keep fenced examples in the transcript', t => {
   const {ingest, packet} = workspace(t);
   for (const opening of ['- I want an example.', 'Notes: I want an example.']) {

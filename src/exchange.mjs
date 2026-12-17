@@ -34,13 +34,21 @@ export function check(data) {
   return data;
 }
 
-export function read(text, format) {
+export function read(text, format, {allowTranscript = false} = {}) {
   const codec = formats[format];
   if (!codec?.read) throw new Error('Choose JSON, YAML, TOML or TOON.');
-  const data = codec.read(text.replace(/^\uFEFF/, ''));
+  let data;
+  try {
+    data = codec.read(text.replace(/^\uFEFF/, ''));
+  } catch (error) {
+    if (allowTranscript) return null;
+    throw error;
+  }
   if (Array.isArray(data) || Array.isArray(data?.messages) || Array.isArray(data?.chat_messages)) {
     if (!data.format) return { messages: data };
   }
+  // An ambiguous heading permits prose, but a declared packet must validate.
+  if (allowTranscript && !Object.hasOwn(data ?? {}, 'format')) return null;
   if (data?.format === 'interlude/1' || data?.format === 'interlude/2') {
     data.format = 'interlude/3';
     data.phase = 'resume';
