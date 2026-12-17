@@ -29,9 +29,10 @@ const Bagua = (() => {
   function provenance(text) {
     const cue = text.match(checkCue) || text.match(attribution);
     const reference = cue ? text.slice(cue.index + cue[0].length) : text;
-    const subject = cue ? text.slice(0, cue.index) : '';
-    const passiveLink = /\b(?:was|were|is|are|been)\s+(?:cross-)?$/i.test(subject)
-      ? subject.match(textTools.urls)?.at(-1) : '';
+    // Only carry a URL across a passive verb when it ends the subject.
+    const subject = cue && text.slice(0, cue.index).match(/^(.*?)\s+(?:was|were|is|are|been)\s+(?:cross-)?$/i);
+    const subjectLink = subject?.[1].match(textTools.urls)?.at(-1);
+    const passiveLink = subjectLink && subject[1].replace(/["'”’)>]+$/, '').endsWith(subjectLink) ? subjectLink : '';
     const source = (cue && reference.match(namedFile)?.[0]) || reference.match(textTools.urls)?.[0] ||
       passiveLink || (cue && reference.match(namedSource)?.[0]) || text.match(citation)?.[0] || '';
     return source.replace(/ (?:shows?|says?|lists?|reports?|confirms?|records?|returned|found|showed)$/i, '')

@@ -73,6 +73,8 @@ test('passive checks and hyphenated cross-checks retain the reference they name'
   for (const [check, source] of [
     [url + ' was checked and passed.', url],
     [url + ' was verified against the criteria.', url],
+    ['After reading ' + url + ', the values were checked against the spreadsheet.', 'the spreadsheet'],
+    ['The figures on ' + url + ' for March were checked with my spreadsheet.', 'my spreadsheet'],
     ['I cross-checked against the calendar.', 'the calendar'],
     ['I cross-checked it with the calendar.', 'the calendar']
   ]) {
