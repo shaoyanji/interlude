@@ -51,7 +51,10 @@ const Interlude = (() => {
       if (inside || fence) return [];
       const clean = line.replace(/(\x60{3,}|~{3,}).*?\1/g, '')
         .replace(/^(?:\s*[-*#>]+\s+|\s*\d+[.)]\s+)/, '').trim();
-      return Array.from(segmenter.segment(clean), part => part.segment.trim()).filter(Boolean);
+      // Keep URL query punctuation from introducing a sentence boundary.
+      const masked = clean.replace(/https?:\/\/[^\s)\]]+/gi, url => url.replace(/[.?!](?=.)/g, 'x'));
+      return Array.from(segmenter.segment(masked), ({index, segment}) =>
+        clean.slice(index, index + segment.length).trim()).filter(Boolean);
     });
   }
 

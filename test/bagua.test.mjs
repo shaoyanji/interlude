@@ -20,3 +20,17 @@ test('a reanchor invalidates checks on every remaining question', () => {
   assert.equal(fresh.pending.length, 0);
   assert.equal(fresh.events.at(-1).status, 'accepted');
 });
+
+test('checks and subsequent inferences keep complete source references', () => {
+  for (const [prefix, source] of [
+    ['I checked', 'https://example.org/report.pdf?draft=1'],
+    ['I checked with', 'test.results.csv'],
+    ['I verified against', 'logs/daily.log'],
+    ['According to', 'https://example.org/' + 'a'.repeat(80)],
+    ['Source:', 'release.v2.json']
+  ]) {
+    const {events} = audit(prefix + ' ' + source + '.', 'That means we have enough time.');
+    assert.equal(events[0].source, source);
+    assert.equal(events[1].source, source);
+  }
+});

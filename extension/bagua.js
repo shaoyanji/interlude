@@ -21,11 +21,11 @@ const Bagua = (() => {
   const synthesis = /\b(?:because|implies|suggests?|indicates?|this means|that means|given (?:that|the)|therefore|based on|evidence supports|points to|it follows|this shows|that leaves|which means)\b/i;
   const tension = /\b(?:still (?:blocked|stuck|unclear|unsure|waiting)|remains? (?:open|unresolved)|same (?:issue|problem)|unresolved|blocker|keeps? happening)\b/i;
   const final = /\b(?:in conclusion|we conclude|i conclude|conclusively|the answer is|final (?:answer|decision|conclusion)|this confirms|definitely|certainly|confirmed that)\b/i;
-  const citation = /https?:\/\/[^\s)\]]+|\b(?:according to|source:|tool:|checked (?:with )?|verified (?:using|with|against)|ran (?!out\b))\s*[^,;.!?\n]{2,72}|\b(?:[\w-]+\.)+(?:csv|pdf|json|txt|log|md)\b|\b(?:calendar|journal|diary|log|tracker|report|survey|test suite|tests?|study|records?|measurements?|analytics|spreadsheet|benchmark|notes|documentation) (?:shows?|showed|says?|lists?|reports?|records?|confirms?|passed|failed|found|returned|logged)\b/i;
+  const citation = /https?:\/\/[^\s)\]]+|\b(?:[\w-]+\.)+(?:csv|pdf|json|txt|log|md)\b|\b(?:calendar|journal|diary|log|tracker|report|survey|test suite|tests?|study|records?|measurements?|analytics|spreadsheet|benchmark|notes|documentation) (?:shows?|showed|says?|lists?|reports?|records?|confirms?|passed|failed|found|returned|logged)\b/i;
+  const namedSource = /\b(?:according to|source:|tool:|checked (?:with )?|verified (?:using|with|against)|ran (?!out\b))\s*(https?:\/\/[^\s)\]]+|[^\s,;!?]+\.\w[\w-]*|(?:[^,;.!?\n]|\.(?=\w)){2,72})/i;
   function provenance(text) {
-    const source = text.match(citation)?.[0] || '';
-    return source.replace(/^(?:according to|source:|tool:|checked|verified with|ran)\s+/i, '')
-      .replace(/ (?:shows?|says?|lists?|reports?|confirms?|records?|returned|found|showed)$/i, '')
+    const source = text.match(namedSource)?.[1] || text.match(citation)?.[0] || '';
+    return source.replace(/ (?:shows?|says?|lists?|reports?|confirms?|records?|returned|found|showed)$/i, '')
       .replace(/[.,;]+$/, '').trim();
   }
 
@@ -77,7 +77,7 @@ const Bagua = (() => {
     if (textTools.commitment(text)) return '☳';
     if (final.test(text)) return '☰';
     if (synthesis.test(text)) return '☲';
-    if (citation.test(text)) return '☱';
+    if (citation.test(text) || namedSource.test(text)) return '☱';
     return '';
   }
 
