@@ -137,3 +137,20 @@ test('Pages and extension ship runtime dependencies and discovery files', () => 
     assert.ok(readFileSync('dist/extension/' + file).length);
   }
 });
+
+test('saving a compact export keeps the full imported audit available', t => {
+  const {field, ingest, data, packet} = workspace(t);
+  field('full').checked = true;
+  const original = packet();
+  ingest(data());
+  field('full').checked = false;
+  field('goals').value = 'Update the goal';
+  field('save').onclick();
+  field('library').onclick();
+  field('saved').querySelector('button').onclick();
+  assert.equal(packet().bagua.events, undefined);
+  assert.equal(field('full').parentElement.hidden, false);
+  field('full').checked = true;
+  assert.deepEqual(packet().bagua, original.bagua);
+  assert.deepEqual(packet().goals, ['Update the goal']);
+});

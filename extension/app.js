@@ -640,7 +640,7 @@ function getPlan() {
   return draft;
 }
 
-function loadPacket(packet, format = 'json') {
+function loadPacket(packet, format = 'json', full = true) {
   imported = Exchange.check(packet);
   title = packet.title;
   isSample = false;
@@ -649,8 +649,9 @@ function loadPacket(packet, format = 'json') {
   $('title').textContent = title;
   $('source').textContent = packet.phase === 'start' ? 'Conversation kickoff' : 'Imported handoff';
   $('warning').hidden = true;
-  $('full').checked = Boolean(packet.bagua?.events || packet.bagua?.sequences);
-  $('full').parentElement.hidden = !$('full').checked;
+  const hasAudit = Boolean(packet.bagua?.events || packet.bagua?.sequences);
+  $('full').checked = hasAudit && full;
+  $('full').parentElement.hidden = !hasAudit;
   $('format').value = format;
   show('export');
 }
@@ -754,8 +755,11 @@ const prefix = 'interlude.v2.';
 $('save').onclick = () => {
   try {
     const savedAt = new Date().toISOString();
-    const snapshot = imported ? {title, packet: currentPacket(), savedAt} : {title, original, plan: getPlan(), full: $('full').checked, summary: result.summary, editedFields: [...editedFields], changes,
-      note: $('note').value, demo: isSample, savedAt};
+    const full = $('full').checked;
+    const snapshot = imported
+      ? {title, packet: Exchange.check({...imported, ...getPlan()}), full, savedAt}
+      : {title, original, plan: getPlan(), full, summary: result.summary, editedFields: [...editedFields],
+         changes, note: $('note').value, demo: isSample, savedAt};
     localStorage.setItem(prefix + crypto.randomUUID(), JSON.stringify(snapshot));
     notify('Snapshot saved to your local library');
   } catch {
@@ -773,7 +777,7 @@ $('library').onclick = () => {
       const row = element('div', '');
       row.className = 'inline';
       const open = action(entry.title, () => {
-        if (entry.packet) loadPacket(entry.packet);
+        if (entry.packet) loadPacket(entry.packet, 'json', entry.full);
         else load(entry.original, entry.title, entry.demo, entry);
         $('collection').close();
         window.scrollTo(0,0);
