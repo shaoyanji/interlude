@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Interlude 3 conversation packet",
+  "description": "One versioned data model for JSON, YAML, TOML and TOON. Goals are ordered, with the primary objective first. Text is user-supplied context.",
+  "type": "object",
+  "required": ["format", "phase", "title", "goals"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "interlude/3" },
+    "phase": { "enum": ["start", "resume"] },
+    "title": { "$ref": "#/definitions/text" },
+    "goals": { "$ref": "#/definitions/list" },
+    "constraints": { "$ref": "#/definitions/list" },
+    "success_criteria": { "$ref": "#/definitions/list" },
+    "next_step": { "type": "string" },
+    "summary": { "$ref": "#/definitions/summary" },
+    "reflection": { "$ref": "#/definitions/reflection" },
+    "signals": { "$ref": "#/definitions/signals" },
+    "bagua": { "$ref": "#/definitions/bagua" },
+    "history": {
+      "description": "Earlier rounds in chronological order. Each entry is a snapshot with its own evidence scope.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "phase", "goals"],
+        "properties": {
+          "title": { "$ref": "#/definitions/text" },
+          "phase": { "enum": ["start", "resume"] },
+          "goals": { "$ref": "#/definitions/list" },
+          "constraints": { "$ref": "#/definitions/list" },
+          "success_criteria": { "$ref": "#/definitions/list" },
+          "next_step": { "type": "string" },
+          "summary": { "$ref": "#/definitions/summary" },
+          "reflection": { "$ref": "#/definitions/reflection" },
+          "signals": { "$ref": "#/definitions/signals" },
+          "bagua": { "$ref": "#/definitions/bagua" }
+        }
+      }
+    },
+    "transmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["end", "binary"],
+      "properties": { "end": { "const": "☷" }, "binary": { "const": "000" } }
+    }
+  },
+  "if": { "properties": { "phase": { "const": "start" } } },
+  "then": { "properties": { "goals": { "type": "array", "minItems": 1 } } },
+  "definitions": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "list": { "type": "array", "items": { "$ref": "#/definitions/text" } },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "goal": { "type": "string" },
+        "opening": { "type": "string" },
+        "decisions": { "$ref": "#/definitions/list" },
+        "proposed": { "$ref": "#/definitions/list" },
+        "questions": { "$ref": "#/definitions/list" },
+        "latest_user_excerpt": { "type": "string" },
+        "assistant_excerpt": { "type": "string" }
+      }
+    },
+    "reflection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "prompt": { "type": "string" }, "note": { "type": "string" } }
+    },
+    "signals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messages": { "type": "integer", "minimum": 0 },
+        "words": { "type": "integer", "minimum": 0 },
+        "words_by_role": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "unique_words": { "type": "integer", "minimum": 0 },
+        "shannon_bits_per_word": { "type": "number", "minimum": 0 },
+        "first_intent": { "type": "string" },
+        "latest_intent": { "type": "string" }
+      }
+    },
+    "bagua": {
+      "type": "object",
+      "description": "BAGUA 1.9i observations. Turn identifiers are local to this round. A source is reported evidence, subject to review.",
+      "additionalProperties": false,
+      "properties": {
+        "protocol": { "const": "trigram_mode_protocol/1.9i" },
+        "mode": { "enum": ["yin", "yang"] },
+        "halted": { "type": "boolean" },
+        "open_questions": { "$ref": "#/definitions/records" },
+        "blocked_count": { "type": "integer", "minimum": 0 },
+        "recent_blocks": { "$ref": "#/definitions/records" },
+        "rhythms": { "$ref": "#/definitions/list" },
+        "grounding": { "$ref": "#/definitions/records" },
+        "events": { "$ref": "#/definitions/records" },
+        "sequences": { "$ref": "#/definitions/records" }
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": { "type": "object", "additionalProperties": { "$ref": "#/definitions/value" } }
+    },
+    "value": {
+      "anyOf": [
+        { "type": "string" }, { "type": "boolean" }, { "type": "number" },
+        { "type": "object", "additionalProperties": { "$ref": "#/definitions/value" } },
+        { "type": "array", "items": { "$ref": "#/definitions/value" } }
+      ]
+    }
+  }
+}

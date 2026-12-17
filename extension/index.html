@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Interlude · Conversation reflection and agent handoffs</title>
+  <meta name="description" content="Set goals, audit conversation evidence and continue with another agent through portable JSON, YAML, TOML or TOON. Works locally.">
+  <link rel="describedby" type="application/schema+json" href="interlude.schema.json">
+  <link rel="alternate" type="text/plain" href="llms.txt">
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="analysis.js"></script>
+  <script defer src="bagua.js"></script>
+  <script defer src="exchange.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="container bar">
+      <div class="brand"><img src="icon.png" alt="" width="34" height="34">Interlude</div>
+      <div class="private"><i data-icon="lock"></i>On device</div>
+      <button id="help" aria-label="Guide" title="Guide"><i data-icon="help"></i><span>Guide</span></button>
+      <button id="library" aria-label="Saved conversations" title="Saved conversations"><i data-icon="library"></i><span>Library</span></button>
+      <button id="start" title="Start with goals or import a handoff"><i data-icon="goal"></i><span>Set goals</span></button>
+      <button class="primary" id="new"><i data-icon="plus"></i>New conversation</button>
+    </div>
+  </header>
+  <main class="container">
+    <section class="hero">
+      <div id="source"></div>
+      <h1 id="title"></h1>
+      <div class="meta">
+        <i data-icon="chat"></i><span id="counts"></span>
+        <button id="save" title="Save a local copy"><i data-icon="save"></i>Save</button>
+      </div>
+    </section>
+    <p id="warning" hidden></p>
+    <div class="toolbar">
+      <nav aria-label="Conversation views">
+        <button class="tab" data-view="reflection"><i data-icon="book"></i>Reflection</button>
+        <button class="tab" data-view="audit"><i data-icon="bagua"></i>Trigram audit</button>
+        <button class="tab" data-view="trans"><i data-icon="chat"></i>Transcript</button>
+        <button class="tab" data-view="export"><i data-icon="code"></i>Handoff</button>
+      </nav>
+      <button class="outline" id="copy"><i data-icon="copy"></i><span id="copyLabel">Copy JSON</span></button>
+    </div>
+    <div class="grid">
+      <div class="stack">
+        <section class="card page" id="reflection">
+          <h2>Session brief<button class="quiet" id="edit"><i data-icon="edit"></i>Edit</button></h2>
+          <div id="summary"></div>
+        </section>
+        <section class="card page" id="audit" hidden>
+          <h2>Trigram audit<button class="quiet" id="protocol">BAGUA 1.9i<i data-icon="info"></i></button></h2>
+          <div id="rhythms"></div>
+          <div class="filters">
+            <select id="glyph" aria-label="Filter by trigram"><option value="">All trigrams</option></select>
+            <select id="state" aria-label="Filter by status">
+              <option value="">All states</option>
+              <option value="open">Open</option>
+              <option value="resolved">Resolved</option>
+              <option value="retired">Retired</option>
+              <option value="blocked">Blocked</option>
+              <option value="halted">Halted</option>
+              <option value="accepted">Accepted</option>
+            </select>
+          </div>
+          <div id="trace"></div>
+        </section>
+        <section class="card page" id="trans" hidden>
+          <h2>Transcript<button class="quiet" id="view"><i data-icon="edit"></i>Edit text</button></h2>
+          <div class="filters">
+            <input type="search" id="query" placeholder="Search messages…" aria-label="Search transcript" autocomplete="off">
+            <select id="speaker" aria-label="Speaker"><option value="">All speakers</option><option value="user">You</option><option value="assistant">Assistant</option><option value="unknown">Unlabeled</option></select>
+          </div>
+          <div id="messages"></div>
+        </section>
+        <section class="card page" id="export" hidden>
+          <h2>Handoff<button id="download" class="quiet"><i data-icon="download"></i>Download</button></h2>
+          <div class="filters">
+            <select id="format" aria-label="Export format"><option value="json">JSON</option><option value="yaml">YAML</option><option value="toml">TOML</option><option value="toon">TOON</option><option value="md">Markdown</option></select>
+            <label class="check"><input type="checkbox" id="full"> Include full audit</label>
+          </div>
+          <div class="switch">
+            <button id="raw" aria-pressed="true">Data</button>
+            <button id="wrapped" aria-pressed="false">Agent prompt</button>
+          </div>
+          <textarea readonly id="output" spellcheck="false" aria-label="Handoff preview"></textarea>
+          <div class="inline"><small id="size" role="status"></small><button class="quiet" id="round">Add next round<i data-icon="arrow"></i></button></div>
+        </section>
+        <section class="card notebook">
+          <h2><i data-icon="sun"></i>Before you resume</h2>
+          <label for="note" id="prompt"></label>
+          <textarea spellcheck="false" autocomplete="off" id="note" placeholder="Add a reflection to your handoff…" rows="3"></textarea>
+        </section>
+      </div>
+      <aside class="stack">
+        <section class="card" id="plan" hidden>
+          <h2><i data-icon="goal"></i>Agent brief</h2>
+          <small>One item per line. Put the primary goal first.</small>
+          <label for="goals">Goals</label>
+          <textarea id="goals" rows="3" placeholder="What do you want to achieve?"></textarea>
+          <label for="constraints">Constraints</label>
+          <textarea id="constraints" rows="2" placeholder="Time, budget or limits"></textarea>
+          <label for="success_criteria">Success criteria</label>
+          <textarea id="success_criteria" rows="2" placeholder="How will you know it worked?"></textarea>
+          <label for="next_step">Next step</label>
+          <textarea id="next_step" rows="2" placeholder="Where should the next agent pick up?"></textarea>
+          <label for="profile">Receiving agent</label>
+          <select id="profile" class="profiles"></select>
+          <p id="profileInfo"></p>
+          <button id="sendPrompt" class="primary"><i data-icon="copy"></i>Copy agent prompt</button>
+        </section>
+        <section class="card compass">
+          <h2>Trigram compass<button class="quiet" id="inspect">View audit<i data-icon="arrow"></i></button></h2>
+          <div class="reading">
+            <div id="wheel"><div id="mode"></div><div id="orientation"></div></div>
+            <div id="stats"></div>
+          </div>
+          <div id="hint" aria-live="polite"></div>
+        </section>
+        <section class="card signals">
+          <h2><i data-icon="pulse"></i>Conversation signals<button id="definitions" aria-label="About the signals"><i data-icon="info"></i></button></h2>
+          <div class="metric">
+            <div class="row">Latest intent<strong id="intent"></strong></div>
+            <div id="flow"></div>
+          </div>
+          <div class="metric">
+            <div class="row">Shannon entropy<span><b id="entropy"></b> bits/word</span></div>
+            <div id="plot"></div>
+            <div class="legend" id="axis"><span>Start</span><span id="range"></span><span>End</span></div>
+          </div>
+          <div class="metric">
+            <div class="row">Word share</div>
+            <div id="share"></div>
+            <div class="legend" id="roles"></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <footer>
+      <a href="llm.txt" target="_blank" rel="noopener">Agent guide</a>
+      <a href="interlude.schema.json" target="_blank" rel="noopener">JSON Schema</a>
+      <a href="example.json" target="_blank" rel="noopener">Example</a>
+      <a href="interlude.zip" id="install" download hidden>Download extension</a>
+    </footer>
+  </main>
+  <dialog id="kickoff" aria-labelledby="kickTitle">
+    <h2 id="kickTitle">Start with goals</h2>
+    <p>Ask your agent to extract goals from the conversation so far. Paste the resulting packet into Interlude.</p>
+    <label for="starterProfile">Current agent</label>
+    <select id="starterProfile" class="profiles"></select>
+    <textarea aria-label="Goal extraction prompt" id="starterPrompt" rows="5" readonly></textarea>
+    <div class="buttons"><button id="pastePacket">Import packet</button><button id="askAgent" class="primary">Copy goal prompt</button></div>
+    <form id="manual">
+      <h3>Or write your goals here</h3>
+      <label for="startTitle">Title</label>
+      <input id="startTitle" placeholder="New conversation" maxlength="90" autocomplete="off">
+      <label for="startGoals">Goals, one per line</label>
+      <textarea id="startGoals" rows="3" required></textarea>
+      <div class="buttons"><button class="close" type="button">Cancel</button><button class="primary">Create brief</button></div>
+    </form>
+  </dialog>
+  <dialog id="collection" aria-labelledby="collectionTitle">
+    <h2 id="collectionTitle">Local library</h2>
+    <p>Open or delete a snapshot saved in this browser. Opening one replaces your current work.</p>
+    <div id="saved"></div>
+    <div class="buttons"><button class="close">Close</button></div>
+  </dialog>
+  <dialog id="correct" aria-labelledby="correctTitle">
+    <form id="classify">
+      <h2 id="correctTitle">Review annotation</h2>
+      <label for="fragment">Passage</label>
+      <select id="fragment"></select>
+      <p id="quotation"></p>
+      <label for="override">Interpretation</label>
+      <select id="override"><option value="auto">Automatic</option><option value="">Exclude from audit</option></select>
+      <p id="rule"></p>
+      <div id="sourceBox"><label for="reference">Source or tool</label>
+        <input id="reference" maxlength="240" placeholder="e.g. Calendar export, row 7" autocomplete="off">
+      </div>
+      <div id="targetBox"><label for="target">Link to earlier question</label><select id="target"></select></div>
+      <div class="buttons"><button class="close" type="button">Cancel</button><button class="primary">Recalculate</button></div>
+    </form>
+  </dialog>
+  <dialog id="inputDialog" aria-labelledby="inputTitle">
+    <form id="ingest">
+      <h2 id="inputTitle">New conversation</h2>
+      <p>Paste a chat with <b>You:</b> and <b>Claude:</b> labels, a message array or an Interlude packet.</p>
+      <label for="inputFormat">Input format</label>
+      <select id="inputFormat">
+        <option value="auto">Detect automatically</option>
+        <option value="text">Plain text / Markdown</option>
+        <option value="json">JSON</option><option value="yaml">YAML</option>
+        <option value="toml">TOML</option><option value="toon">TOON</option>
+      </select>
+      <label for="name">Title <span>(optional)</span></label>
+      <input id="name" autocomplete="off" maxlength="90" placeholder="Conversation review">
+      <div class="inline"><label for="transcript">Conversation</label>
+      <button type="button" id="import"><i data-icon="download"></i>Import file</button></div>
+      <input hidden id="file" type="file" accept=".txt,.md,.json,.yaml,.yml,.toml,.toon">
+      <small>TXT, Markdown, JSON, YAML, TOML or TOON</small>
+      <textarea id="transcript" spellcheck="false" autocomplete="off" rows="7" required autofocus placeholder="You: I’d like to…&#10;&#10;Claude: Let’s start with…"></textarea>
+      <p id="problem" role="alert"></p>
+      <small id="replace"></small>
+      <div class="buttons"><button class="close" type="button">Cancel</button><button class="primary">Open conversation</button></div>
+    </form>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editTitle">
+    <form id="revise">
+      <h2 id="editTitle">Edit reflection</h2>
+      <p>Correct the extracted text before copying. Put each decision and question on its own line.</p>
+      <label for="revisedTitle">Title</label>
+      <input id="revisedTitle" maxlength="90" required autocomplete="off">
+      <div id="fields"></div>
+      <div class="buttons"><button class="close" type="button">Cancel</button><button class="primary">Save changes</button></div>
+    </form>
+  </dialog>
+  <dialog id="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">How Interlude works</h2>
+    <p>Choose <b>New conversation</b> and paste a chat. Analysis runs in this tab. Save stores a snapshot including the transcript in this browser. Closing or refreshing clears unsaved work.</p>
+    <h3>Agent continuity</h3>
+    <p>Use Set goals to start a brief or copy a prompt to an agent. Import the reply, select a receiving agent in Handoff and copy the agent prompt. Add next round analyzes a new transcript while preserving the brief and earlier evidence. Use Data to export a portable packet. Markdown is a reading copy.</p>
+    <p>Agent profiles adjust prompt wording. Each prompt includes JSON context and runs only when you paste it into another service.</p>
+    <h3>BAGUA 1.9i</h3>
+    <p>Yin is exploratory. Yang is operational. Select any line of the compass to filter the audit. This local interpretation uses English cues in the visible text. Sources are reported by the conversation and need your review.</p>
+    <div id="legend"></div>
+    <p>Checks and inferences link to the latest open question by default. Review a passage to change its trigram, source or linked question. Use Annotate under Transcript to add missed passages.</p>
+    <p>A resolve sequence takes precedence over verification. A reanchor retires the premise and pauses action until fresh reasoning. The correction sequence still needs evidence to pass the action gate.</p>
+    <div id="patterns"></div>
+    <h3>Reflection</h3>
+    <p>English language rules select excerpts for your goal, possible commitments, recent questions and the latest assistant response. Check for questions already answered or decisions you reversed. Use Edit to correct any field.</p>
+    <h3>Latest intent</h3>
+    <p>The last recognizable cue in each of your messages estimates what you were doing. For example, “which” suggests comparison. The sequence shows recent changes in these estimates.</p>
+    <h3>Shannon entropy</h3>
+    <p>For each lowercased word, its share of all occurrences is p. The sum of −p log₂ p measures vocabulary variety in bits per word. Repeating one word gives 0. Four equally frequent words give 2. Sample length affects this value.</p>
+    <p>The number covers the full chat. The line samples 32-word windows from start to finish. Each window ranges from 0 to 5 bits per word.</p>
+    <h3>Word share</h3>
+    <p>Each speaker’s percentage counts words in their labeled messages. Unattributed text counts toward the totals and entropy.</p>
+    <h3>Resuming</h3>
+    <p>Add a note and review the JSON handoff. Copy it into your next conversation with a request such as “Use these notes as background. Help me with the next step.”</p>
+    <div class="buttons"><button class="primary close" autofocus>Got it</button></div>
+  </dialog>
+  <div id="toast" role="status"></div>
+</body>
+</html>
