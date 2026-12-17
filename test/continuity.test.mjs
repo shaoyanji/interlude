@@ -1,0 +1,139 @@
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {formats, prompt, read, write} from '../src/exchange.mjs';
+
+const example = JSON.parse(readFileSync('site/example.json', 'utf8'));
+const assets = name => readFileSync('dist/site/' + name, 'utf8');
+
+function workspace(t) {
+  const {window} = new JSDOM(assets('index.html'), {
+    runScripts: 'outside-only',
+    url: 'https://example.org/interlude/'
+  });
+  t.after(() => window.close());
+  window.HTMLCanvasElement.prototype.getContext = () => ({
+    setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    bezierCurveTo() {}, fill() {}, arc() {},
+    createLinearGradient: () => ({addColorStop() {}})
+  });
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  window.scrollTo = () => {};
+  const scripts = Array.from(window.document.scripts, script => assets(script.getAttribute('src')));
+  window.eval(scripts.join('\n'));
+  const field = id => window.document.getElementById(id);
+  const submit = id => field(id).onsubmit({preventDefault() {}});
+  function ingest(text, action = 'new') {
+    field(action).onclick();
+    field('transcript').value = text;
+    submit('ingest');
+    assert.equal(field('problem').textContent, '');
+    assert.equal(field('inputDialog').open, false);
+  }
+  function data(format = 'json') {
+    field('format').value = format;
+    field('raw').onclick();
+    assert.ok(field('output').value, field('size').textContent);
+    return field('output').value;
+  }
+  return {field, submit, ingest, data, packet: () => JSON.parse(data())};
+}
+
+test('goal prompts and receiving agents share the same contract', () => {
+  for (const name of ['general', 'claude', 'deepseek', 'openai', 'gemini']) {
+    assert.match(prompt(name), /"phase":"start"/);
+    assert.match(prompt(name, example), /Complete four sessions/);
+  }
+  assert.match(prompt('claude', {...example, title: '</context>'}), /&lt;\/context&gt;/);
+  assert.match(prompt('deepseek'), /EXAMPLE JSON OUTPUT/);
+  assert.match(prompt('openai'), /## Completion criteria/);
+  assert.ok(prompt('gemini', example).startsWith('CONTEXT'));
+});
+
+test('schema, portable value restrictions and legacy migration', () => {
+  for (const invalid of [{goals: []}, {goals: [' ']}, {title: ''}, {phase: 'unknown'},
+    {next_step: null}, {format: 'interlude/4'}, {extra: 3}, {history: [{}]},
+    {signals: {words: 2 ** 54}}, {bagua: {events: [{date: new Date()}]}}]) {
+    assert.throws(() => write({...example, ...invalid}, 'json'));
+  }
+  for (const format of ['interlude/1', 'interlude/2']) {
+    const legacy = {format, title: 'Earlier round', summary: {goal: 'Complete the draft'}};
+    const {packet} = read(JSON.stringify(legacy), 'json');
+    assert.equal(packet.phase, 'resume');
+    assert.deepEqual(packet.goals, ['Complete the draft']);
+  }
+});
+
+for (const format of Object.keys(formats)) {
+  test(format + ' preserves a kickoff, full audit, history and saved snapshot', t => {
+    const {field, ingest, data, packet} = workspace(t);
+    const start = {...example, goals: [...example.goals, '001', '☰', 'true', '1.1', '∑: a, b', '你好', 'Two\nlines']};
+    ingest(write(start, format));
+    assert.equal(field('format').value, format);
+    assert.deepEqual(packet(), start);
+    ingest('You: Is there time?\nDeepSeek: My calendar shows 4pm.\nGemini: That means the time works.\nYou: I will call.', 'round');
+    field('full').checked = true;
+    field('note').value = 'Check the next date.';
+    const first = packet();
+    assert.equal(first.phase, 'resume');
+    assert.equal(first.signals.messages, 4);
+    assert.equal(first.bagua.events.length, 4);
+    assert.equal(first.history[0].phase, 'start');
+    assert.deepEqual(first.goals, start.goals);
+    ingest(data(format));
+    assert.deepEqual(packet(), first);
+    field('save').onclick();
+    ingest('User: unrelated');
+    field('library').onclick();
+    field('saved').querySelector('button').onclick();
+    assert.deepEqual(packet(), first);
+    ingest('User: Another question?\nChatGPT: I am unsure.', 'round');
+    const next = packet();
+    assert.equal(next.history.length, 2);
+    assert.equal(next.history[1].reflection.note, first.reflection.note);
+    assert.deepEqual(next.history[1].bagua, first.bagua);
+    assert.equal(next.history[1].history, undefined);
+    ingest(data(format));
+    assert.deepEqual(packet(), next);
+  });
+}
+
+test('manual kickoff, editing, role import and sample audit export', t => {
+  const {field, submit, ingest, data, packet} = workspace(t);
+  field('full').checked = true;
+  const sample = packet();
+  assert.equal(sample.bagua.events.length, 11);
+  for (const format of Object.keys(formats)) {
+    ingest(data(format));
+    assert.deepEqual(packet(), sample);
+  }
+  field('start').onclick();
+  field('startGoals').value = 'First goal\nSecond goal';
+  submit('manual');
+  assert.deepEqual(packet().goals, ['First goal', 'Second goal']);
+  assert.match(data('md'), /First goal/);
+  field('goals').value = '';
+  field('goals').oninput();
+  assert.equal(field('copy').disabled, true);
+  ingest(JSON.stringify({messages: [{role: 'user', content: 'I want to finish.', metadata: null}]}));
+  field('edit').onclick();
+  field('goal').value = 'Write the final page.';
+  submit('revise');
+  assert.deepEqual(packet().goals, ['Write the final page.']);
+});
+
+test('Pages and extension ship runtime dependencies and discovery files', () => {
+  const {document} = new JSDOM(assets('index.html')).window;
+  for (const element of document.querySelectorAll('[src], [href]')) {
+    const file = element.getAttribute('href') || element.getAttribute('src');
+    assert.ok(readFileSync('dist/site/' + file).length);
+    if (file !== 'interlude.zip') assert.ok(readFileSync('dist/extension/' + file).length);
+  }
+  assert.equal(assets('llm.txt'), assets('llms.txt'));
+  const manifest = JSON.parse(readFileSync('dist/extension/manifest.json'));
+  for (const file of [manifest.background.service_worker, ...Object.values(manifest.icons)]) {
+    assert.ok(readFileSync('dist/extension/' + file).length);
+  }
+});

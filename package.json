@@ -1,0 +1,25 @@
+{
+  "name": "interlude",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Portable, local-first agent goals, conversation reflection and handoffs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test",
+    "preview": "npm run build && python3 -m http.server 4179 --directory dist/site"
+  },
+  "dependencies": {
+    "@toon-format/toon": "4.4.0",
+    "smol-toml": "1.9.1",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "esbuild": "0.27.7",
+    "fflate": "0.8.2",
+    "jsdom": "26.1.0"
+  }
+}

@@ -80,7 +80,11 @@ let result;
 let title;
 let original;
 let isSample;
-let replacing;
+let inputMode;
+let imported = null;
+let plan = {};
+let wrapped = false;
+const planFields = ['goals', 'constraints', 'success_criteria', 'next_step'];
 let toastTimer;
 let parts;
 let changes;
@@ -208,6 +212,9 @@ function renderSignals() {
 
 function load(text, name, demo = false, saved = null) {
   result = Interlude.analyze(text);
+  imported = null;
+  document.body.classList.remove('brief');
+  setPlan(saved?.plan || {goals: result.summary.goal ? [result.summary.goal] : []});
   original = text;
   title = name.trim() || 'Conversation review';
   isSample = demo;
@@ -224,40 +231,56 @@ function load(text, name, demo = false, saved = null) {
   if (saved) Object.assign(result.summary, saved.summary);
   parts = Bagua.fragments(result.turns);
   $('query').value = $('speaker').value = $('glyph').value = $('state').value = '';
-  $('full').checked = false;
+  $('full').checked = saved?.full || false;
+  $('full').parentElement.hidden = false;
   refreshAudit();
   renderSignals();
   show('reflection');
 }
 
-function inputDialog(fresh) {
-  replacing = fresh;
-  $('inputTitle').textContent = fresh ? 'New conversation' : 'View transcript';
-  $('name').value = fresh ? '' : title;
-  $('transcript').value = fresh ? '' : original;
+function inputDialog(mode) {
+  inputMode = mode;
+  $('inputTitle').textContent = {new: 'New conversation', edit: 'Edit transcript', next: 'Add next round'}[mode];
+  $('inputFormat').value = mode === 'edit' ? 'text' : 'auto';
+  $('name').value = mode === 'new' ? '' : title;
+  $('transcript').value = mode === 'edit' ? original : '';
   $('problem').textContent = '';
-  $('replace').textContent = fresh ? 'Analyzing replaces the current reflection and note.' : 'Reanalyzing resets annotations and summary edits. Your note will carry over.';
+  $('replace').textContent = {
+    new: 'Opening a conversation replaces unsaved work.',
+    edit: 'Reanalysis resets annotations and summary edits. Your note and goals carry over.',
+    next: 'Paste the new round only. Previous decisions, questions and evidence will travel in history.'
+  }[mode];
   $('inputDialog').showModal();
   $('inputDialog').scrollTop = 0;
 }
 
 $('ingest').onsubmit = event => {
   event.preventDefault();
-  const text = $('transcript').value.trim();
-  if (!text || !Interlude.parse(text).length) {
-    $('problem').textContent = 'Include at least one message with text.';
-    return;
+  try {
+    const content = $('transcript').value.trim();
+    const format = $('inputFormat').value === 'auto' ? detect(content) : $('inputFormat').value;
+    const parsed = format === 'text' ? null : Exchange.read(content, format);
+    if (parsed?.packet) {
+      if (inputMode !== 'new') throw new Error('Choose New conversation to open a packet. This view takes a transcript.');
+      loadPacket(parsed.packet, format);
+    } else {
+      const text = parsed ? importMessages(parsed.messages) : content;
+      if (!Interlude.parse(text).length) throw new Error('Include at least one message with text.');
+      let keep = null;
+      if (inputMode === 'next') keep = {plan: Exchange.advance(currentPacket())};
+      if (inputMode === 'edit') keep = {plan: getPlan(), note: $('note').value};
+      load(text, $('name').value, inputMode === 'edit' && isSample && text === original, keep);
+    }
+    $('inputDialog').close();
+    window.scrollTo(0, 0);
+  } catch (error) {
+    $('problem').textContent = error.message.slice(0, 250);
   }
-  const keepNote = replacing ? '' : $('note').value;
-  load(text, $('name').value, !replacing && isSample && text === original);
-  $('note').value = keepNote;
-  updateOutput();
-  $('inputDialog').close();
-  window.scrollTo(0, 0);
 };
 $('inputDialog').onclose = () => $('ingest').reset();
-$('new').onclick = () => inputDialog(true);
-$('view').onclick = () => inputDialog(false);
+$('new').onclick = () => inputDialog('new');
+$('view').onclick = () => inputDialog('edit');
+$('round').onclick = () => inputDialog('next');
 $('note').oninput = () => { if (page === 'export') updateOutput(); };
 $('protocol').onclick = $('help').onclick = $('definitions').onclick = () => $('about').showModal();
 for (const btn of document.querySelectorAll('.close')) btn.onclick = () => btn.closest('dialog').close();
@@ -280,6 +303,7 @@ $('edit').onclick = () => {
 };
 $('revise').onsubmit = event => {
   event.preventDefault();
+  const previousGoal = result.summary.goal;
   title = $('revisedTitle').value.trim() || title;
   for (const [key] of fields) {
     const value = $(key).value.trim();
@@ -287,7 +311,9 @@ $('revise').onsubmit = event => {
     if (value !== (Array.isArray(current) ? current.join('\n') : current)) editedFields.add(key);
     result.summary[key] = Array.isArray(result.summary[key]) ? value.split('\n').map(line => line.trim()).filter(Boolean) : value;
   }
-  if (result.summary.questions.join('\n') !== oldQuestions) questionEdits = true;
+  if (result.summary.goal !== previousGoal && !plan.history && $('goals').value === previousGoal) {
+    $('goals').value = result.summary.goal;
+  }
   renderSummary();
   $('editor').close();
 };
@@ -296,7 +322,7 @@ $('editor').onclose = () => {
   $('revisedTitle').value = '';
 };
 $('copy').onclick = async () => {
-  updateOutput();
+  if (!updateOutput()) return;
   try {
     await navigator.clipboard.writeText($('output').value);
     notify('Handoff copied');
@@ -307,9 +333,10 @@ $('copy').onclick = async () => {
   }
 };
 $('download').onclick = () => {
+  if (!updateOutput()) return;
   const link = document.createElement('a');
-  link.download = 'interlude.' + $('format').value;
-  link.href = URL.createObjectURL(new Blob([$('output').value], {type: $('format').value === 'json' ? 'application/json' : 'text/markdown'}));
+  link.download = wrapped ? 'interlude-prompt.txt' : 'interlude.' + $('format').value;
+  link.href = URL.createObjectURL(new Blob([$('output').value], {type: wrapped ? 'text/plain' : 'application/' + $('format').value}));
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 };
@@ -324,6 +351,12 @@ function action(label, run, style = 'quiet') {
 
 function show(name) {
   page = name;
+  $('plan').hidden = name !== 'export';
+  document.body.classList.toggle('handoff', name === 'export');
+  if (name !== 'export' && wrapped) {
+    wrapped = false;
+    updateOutput();
+  }
   for (const tab of document.querySelectorAll('.tab')) {
     const active = tab.dataset.view === name;
     tab.setAttribute('aria-pressed', active);
@@ -547,9 +580,17 @@ for (const [name, path] of Object.entries(Bagua.patterns)) {
   $('patterns').append(element('span', path + ' ' + name.replace('_',' ')));
 }
 
-function updateOutput() {
+function currentPacket() {
+  if (imported) {
+    const packet = {...imported, ...getPlan()};
+    if (!$('full').checked && packet.bagua) {
+      const {events, sequences, ...brief} = packet.bagua;
+      packet.bagua = brief;
+    }
+    return Exchange.check(packet);
+  }
   const packet = Interlude.handoff(result, title, $('note').value);
-  packet.format = 'interlude/2';
+  Object.assign(packet, getPlan(), {format: 'interlude/3', phase: 'resume'});
   packet.reflection.prompt = $('prompt').textContent;
   const blocked = audit.events.filter(e => e.status === 'blocked');
   const full = $('full').checked;
@@ -569,46 +610,121 @@ function updateOutput() {
     packet.bagua.sequences = audit.rhythms;
   }
   packet.transmission = {end: '☷', binary: '000'};
+  // Remove absent optional links before passing to TOML and the validator.
+  return Exchange.check(JSON.parse(JSON.stringify(packet)));
+}
+
+function setPlan(data) {
+  plan = data;
+  wrapped = false;
+  for (const key of planFields) {
+    const value = data[key];
+    $(key).value = Array.isArray(value) ? value.join('\n') : value || '';
+  }
+}
+
+function lines(text) {
+  return text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+}
+
+function getPlan() {
+  const draft = {...plan};
+  for (const key of planFields) {
+    const original = plan[key];
+    const text = Array.isArray(original) ? original.join('\n') : original || '';
+    const current = $(key).value;
+    if (current !== text.replace(/\r\n?/g, '\n')) {
+      draft[key] = key === 'next_step' ? current : lines(current);
+    }
+  }
+  return draft;
+}
+
+function loadPacket(packet, format = 'json') {
+  imported = Exchange.check(packet);
+  title = packet.title;
+  isSample = false;
+  setPlan(Object.fromEntries(planFields.filter(key => key in packet).map(key => [key,packet[key]])));
+  document.body.classList.add('brief');
+  $('title').textContent = title;
+  $('source').textContent = packet.phase === 'start' ? 'Conversation kickoff' : 'Imported handoff';
+  $('warning').hidden = true;
+  $('full').checked = Boolean(packet.bagua?.events || packet.bagua?.sequences);
+  $('full').parentElement.hidden = !$('full').checked;
+  $('format').value = format;
+  show('export');
+}
+
+function updateOutput() {
   const mode = $('format').value;
-  $('copyLabel').textContent = mode === 'json' ? 'Copy JSON' : 'Copy Markdown';
+  const label = mode === 'md' ? 'Markdown' : mode.toUpperCase();
+  $('copyLabel').textContent = wrapped ? 'Copy prompt' : 'Copy ' + label;
   $('copy').setAttribute('aria-label', $('copyLabel').textContent);
-  const output = mode === 'json' ? JSON.stringify(packet, null, 2) : markdown(packet);
-  $('output').value = output;
-  $('size').textContent = new Blob([output]).size.toLocaleString() + ' bytes · ' + (full ? 'Full audit' : 'Brief handoff');
+  $('raw').setAttribute('aria-pressed', !wrapped);
+  $('wrapped').setAttribute('aria-pressed', wrapped);
+  $('format').disabled = wrapped;
+  $('profileInfo').textContent = Exchange.profiles[$('profile').value];
+  let valid = false;
+  try {
+    const packet = currentPacket();
+    if (imported) {
+      const count = packet.goals.length;
+      $('counts').textContent = count + (count === 1 ? ' goal' : ' goals') + '   ·   Interlude 3';
+    }
+    let output;
+    if (wrapped) output = Exchange.prompt($('profile').value, packet);
+    else if (mode === 'md') output = markdown(packet);
+    else output = Exchange.write(packet, mode);
+    $('output').value = output;
+    const rounds = packet.history?.length || 0;
+    $('size').textContent = new Blob([output]).size.toLocaleString() + ' bytes' +
+      (rounds ? ' · ' + rounds + ' earlier round' + (rounds === 1 ? '' : 's') : '');
+    valid = true;
+  } catch (error) {
+    $('output').value = '';
+    $('size').textContent = error.message;
+  }
+  $('size').classList.toggle('error', !valid);
+  for (const id of ['copy','download','round','sendPrompt','save']) $(id).disabled = !valid;
+  return valid;
 }
 
 function markdown(packet) {
-  const {summary, bagua, reflection, signals} = packet;
+  const {summary = {}, bagua = {}, reflection = {}, signals} = packet;
   const lines = ['# ' + packet.title];
+  for (const key of planFields) {
+    const value = packet[key];
+    if (value?.length) lines.push('## ' + $(key).labels[0].textContent, Array.isArray(value) ? value.map(s => '- ' + s).join('\n') : value);
+  }
   for (const [key, label] of fields) {
     if (!summary[key]) continue;
     lines.push('## ' + label, Array.isArray(summary[key]) ? summary[key].map(s => '- ' + s).join('\n') : summary[key]);
   }
-  lines.push('## Before resuming', reflection.prompt, reflection.note);
-  lines.push('## Signals', signals.words + ' words · ' + signals.shannon_bits_per_word + ' bits/word · ' + signals.latest_intent);
-  lines.push('## BAGUA 1.9i', bagua.mode + (bagua.halted ? ' · halted' : '') + ' · ' + bagua.blocked_count + ' blocked');
-  for (const q of bagua.open_questions) lines.push('Open ' + q.id + ' — ' + q.text);
-  for (const item of bagua.grounding) lines.push(item.id + ' — ' + item.inference + ' (' + item.source + ')');
+  if (reflection.prompt || reflection.note) lines.push('## Before resuming', reflection.prompt, reflection.note);
+  if (signals?.words !== undefined) lines.push('## Signals', signals.words + ' words · ' + signals.shannon_bits_per_word + ' bits/word · ' + signals.latest_intent);
+  if (bagua.mode) lines.push('## BAGUA 1.9i', bagua.mode + (bagua.halted ? ' · halted' : '') + ' · ' + bagua.blocked_count + ' blocked');
+  for (const q of bagua.open_questions || []) lines.push('Open ' + q.id + ' — ' + q.text);
+  for (const item of bagua.grounding || []) lines.push(item.id + ' — ' + item.inference + ' (' + item.source + ')');
   if (bagua.events) {
     lines.push('## Audit');
     for (const e of bagua.events) {
       lines.push(Bagua.format(e) + '\n\n' + [e.id, e.status, e.source, e.reason].filter(Boolean).join(' · '));
     }
   }
-  lines.push('---\n\n' + packet.transmission.end);
+  for (const round of packet.history || []) lines.push('## Earlier round', markdown(round));
+  if (packet.transmission) lines.push('---\n\n' + packet.transmission.end);
   return lines.filter(Boolean).join('\n\n');
 }
 $('format').onchange = $('full').onchange = updateOutput;
 
-function importMessages(text) {
-  const data = JSON.parse(text);
+function importMessages(data) {
   const messages = data.chat_messages || data.messages || data;
   if (!Array.isArray(messages) || !messages.length) throw new Error('Expected a message array.');
   return messages.map(item => {
     const content = item.text || item.content;
     const role = item.sender || item.role;
     const body = Array.isArray(content) ? content.map(chunk => chunk.text).filter(Boolean).join('\n') : content;
-    if (typeof body !== 'string' || !body.trim() || !/^(human|user|assistant|claude|you)$/i.test(role)) {
+    if (typeof body !== 'string' || !body.trim() || !/^(human|user|assistant|claude|you|me|chatgpt|deepseek|gemini)$/i.test(role)) {
       throw new Error('Each message needs a speaker and text.');
     }
     return role + ': ' + body;
@@ -622,11 +738,13 @@ $('file').onchange = async () => {
   try {
     const text = await file.text();
     if (!$('inputDialog').open || $('file').files[0] !== file) return;
-    $('transcript').value = /\.json$/i.test(file.name) ? importMessages(text) : text;
+    const ext = file.name.split('.').pop().toLowerCase();
+    $('inputFormat').value = ext === 'yml' ? 'yaml' : Object.hasOwn(Exchange.formats, ext) ? ext : 'text';
+    $('transcript').value = text;
     if (!$('name').value) $('name').value = file.name.replace(/\.[^.]+$/, '').slice(0,90);
     $('problem').textContent = '';
   } catch {
-    $('problem').textContent = 'Choose plain text or a JSON array of messages with role/content or sender/text.';
+    $('problem').textContent = 'Unable to read the selected file.';
   } finally {
     $('file').value = '';
   }
@@ -635,8 +753,9 @@ $('file').onchange = async () => {
 const prefix = 'interlude.v2.';
 $('save').onclick = () => {
   try {
-    const snapshot = {title, original, summary: result.summary, editedFields: [...editedFields], changes,
-      note: $('note').value, demo: isSample, savedAt: new Date().toISOString()};
+    const savedAt = new Date().toISOString();
+    const snapshot = imported ? {title, packet: currentPacket(), savedAt} : {title, original, plan: getPlan(), full: $('full').checked, summary: result.summary, editedFields: [...editedFields], changes,
+      note: $('note').value, demo: isSample, savedAt};
     localStorage.setItem(prefix + crypto.randomUUID(), JSON.stringify(snapshot));
     notify('Snapshot saved to your local library');
   } catch {
@@ -654,7 +773,8 @@ $('library').onclick = () => {
       const row = element('div', '');
       row.className = 'inline';
       const open = action(entry.title, () => {
-        load(entry.original, entry.title, entry.demo, entry);
+        if (entry.packet) loadPacket(entry.packet);
+        else load(entry.original, entry.title, entry.demo, entry);
         $('collection').close();
         window.scrollTo(0,0);
       });
@@ -673,4 +793,62 @@ $('library').onclick = () => {
   }
 };
 
+function detect(text) {
+  if (/^(?:\{|\[\s*(?:\{|\]))/.test(text)) return 'json';
+  if (/^(?:\[\[(?:messages|chat_messages)\]\]|(?:format|messages|chat_messages)\s*=)/m.test(text)) return 'toml';
+  if (/^(?:goals|history|messages|chat_messages)?\[\d+\]/m.test(text)) return 'toon';
+  if (/^(?:format:\s*['"]?interlude\/|(?:messages|chat_messages):|- (?:role|sender):)/m.test(text)) return 'yaml';
+  return 'text';
+}
+
+const names = {general:'Any agent', claude:'Claude', deepseek:'DeepSeek', openai:'OpenAI reasoning', gemini:'Gemini'};
+for (const select of document.querySelectorAll('.profiles')) {
+  for (const [key,name] of Object.entries(names)) select.add(new Option(name, key));
+}
+$('start').onclick = () => {
+  $('starterProfile').value = $('profile').value;
+  $('starterProfile').onchange();
+  $('kickoff').showModal();
+};
+$('starterProfile').onchange = () => {
+  $('starterPrompt').value = Exchange.prompt($('starterProfile').value);
+};
+$('askAgent').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('starterPrompt').value);
+    $('askAgent').textContent = 'Copied';
+    setTimeout(() => $('askAgent').textContent = 'Copy goal prompt', 1800);
+  } catch {
+    $('starterPrompt').select();
+    $('askAgent').textContent = 'Press Ctrl+C or ⌘C';
+  }
+};
+$('pastePacket').onclick = () => {
+  $('kickoff').close();
+  inputDialog('new');
+};
+$('manual').onsubmit = event => {
+  event.preventDefault();
+  const goals = lines($('startGoals').value);
+  if (!goals.length) {
+    $('startGoals').value = '';
+    $('startGoals').reportValidity();
+    return;
+  }
+  loadPacket({format:'interlude/3', phase:'start', title:$('startTitle').value.trim() || 'New conversation', goals});
+  $('kickoff').close();
+  $('manual').reset();
+};
+$('profile').onchange = () => {
+  wrapped = true;
+  updateOutput();
+};
+$('wrapped').onclick = () => { wrapped = true; updateOutput(); };
+$('raw').onclick = () => { wrapped = false; updateOutput(); };
+$('sendPrompt').onclick = () => {
+  wrapped = true;
+  $('copy').onclick();
+};
+for (const field of planFields) $(field).oninput = updateOutput;
+$('install').hidden = location.protocol === 'chrome-extension:';
 load(sample, 'A morning writing ritual', true);

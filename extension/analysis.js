@@ -1,6 +1,6 @@
 // Keep the analysis independent of the DOM so new signals can be added and tested separately.
 const Interlude = (() => {
-  const label = /^\s*(?:#{1,6}\s+)?(?:\[\d{1,2}:\d\d(?: [ap]m)?\]\s*)?(?:\*\*)?(you|me|user|human|claude|assistant)(?: said| responded| replied)?(?:\*\*)?\s*(?::(?:\*\*)?\s*(.*)|$)/i;
+  const label = /^\s*(?:#{1,6}\s+)?(?:\[\d{1,2}:\d\d(?: [ap]m)?\]\s*)?(?:\*\*)?(you|me|user|human|claude|assistant|chatgpt|deepseek|gemini)(?: said| responded| replied)?(?:\*\*)?\s*(?::(?:\*\*)?\s*(.*)|$)/i;
 
   function parse(text) {
     const turns = [];
@@ -22,7 +22,7 @@ const Interlude = (() => {
         continue;
       }
       flush();
-      role = /^(assistant|claude)$/i.test(match[1]) ? 'assistant' : 'user';
+      role = /^(you|me|user|human)$/i.test(match[1]) ? 'user' : 'assistant';
       const body = match[2] || '';
       lines.push(body);
       fence = body.match(/^(?:~~~+|\x60{3,})/)?.[0] || '';

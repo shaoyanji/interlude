@@ -1,0 +1,9 @@
+{
+  "format": "interlude/3",
+  "phase": "start",
+  "title": "A morning writing ritual",
+  "goals": ["Build a daily writing habit around my work schedule."],
+  "constraints": ["Leave the house by 8 AM."],
+  "success_criteria": ["Complete four sessions this week."],
+  "next_step": "Choose a time window using my calendar."
+}
