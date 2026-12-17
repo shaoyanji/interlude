@@ -165,3 +165,13 @@ test('snapshot keys work when HTTP hosting lacks randomUUID', t => {
   field('library').onclick();
   assert.equal(field('saved').children.length, 2);
 });
+
+test('editing adjacent entries preserves embedded line breaks and literal escapes', t => {
+  const {field, ingest, packet} = workspace(t);
+  const items = ['First\nsecond', 'A\r\nB', 'literal\\ntext', 'Replace me'];
+  ingest(JSON.stringify({...example, goals: items, constraints: items, success_criteria: items}));
+  for (const key of ['goals', 'constraints', 'success_criteria']) {
+    field(key).value = field(key).value.replace('Replace me', 'Updated\nAdded');
+    assert.deepEqual(packet()[key], [...items.slice(0, 3), 'Updated', 'Added']);
+  }
+});

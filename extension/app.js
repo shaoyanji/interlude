@@ -614,12 +614,20 @@ function currentPacket() {
   return Exchange.check(JSON.parse(JSON.stringify(packet)));
 }
 
+// Keep each imported item on one editor line, including embedded newlines.
+function planLine(item) {
+  return /[\r\n]|^["\s]|\s$/.test(item) ? JSON.stringify(item) : item;
+}
+
+function planText(value) {
+  return Array.isArray(value) ? value.map(planLine).join('\n') : value || '';
+}
+
 function setPlan(data) {
   plan = data;
   wrapped = false;
   for (const key of planFields) {
-    const value = data[key];
-    $(key).value = Array.isArray(value) ? value.join('\n') : value || '';
+    $(key).value = planText(data[key]);
   }
 }
 
@@ -631,11 +639,14 @@ function getPlan() {
   const draft = {...plan};
   for (const key of planFields) {
     const original = plan[key];
-    const text = Array.isArray(original) ? original.join('\n') : original || '';
     const current = $(key).value;
-    if (current !== text.replace(/\r\n?/g, '\n')) {
-      draft[key] = key === 'next_step' ? current : lines(current);
+    if (current === planText(original).replace(/\r\n?/g, '\n')) continue;
+    if (key === 'next_step') {
+      draft[key] = current;
+      continue;
     }
+    const originals = new Map((original || []).map(item => [planLine(item), item]));
+    draft[key] = lines(current).map(line => originals.get(line) ?? line);
   }
   return draft;
 }
