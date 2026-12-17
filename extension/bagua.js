@@ -24,7 +24,7 @@ const Bagua = (() => {
   const citation = /\b(?:[\w-]+\.)+(?:csv|pdf|json|txt|log|md)\b|\b(?:calendar|journal|diary|log|tracker|report|survey|test suite|tests?|study|records?|measurements?|analytics|spreadsheet|benchmark|notes|documentation) (?:shows?|showed|says?|lists?|reports?|records?|confirms?|passed|failed|found|returned|logged)\b/i;
   const checkCue = /\b(?:checked\s+(?:(?:it\s+)?(?:with|against)\s+)?|verified\s+(?:(?:using|with|against)\s+|(?=https?:\/\/))|ran\s+(?!out\b))/i;
   const attribution = /\b(?:according to\b|source:|tool:)\s*/i;
-  const namedFile = /^[\w./-]+\.\w[\w-]*(?=\s|[.,;!?]|$)/;
+  const namedFile = /^(?:[a-z]:)?[\p{L}\p{M}\p{N}_.\/\\-]+\.[\p{L}\p{N}_-]+(?=\s|[.,;!?]|$)/iu;
   const namedSource = /^(?:[^,;.!?\n]|\.(?=\w)){2,72}/;
   function provenance(text) {
     const cue = text.match(checkCue) || text.match(attribution);

@@ -84,6 +84,13 @@ test('passive checks and hyphenated cross-checks retain the reference they name'
   }
 });
 
+test('file checks omit prose after Windows paths and non-ASCII filenames', () => {
+  for (const source of ['C:\\reports\\daily.csv', 'résumé.csv', 'logs/résumé.csv']) {
+    const {events} = audit('I checked ' + source + ' for the last entry.', 'That means it works.');
+    assert.deepEqual(events.map(event => event.source), [source, source]);
+  }
+});
+
 test('tilde fence metadata can contain a copy of its own marker', () => {
   for (const info of ['text title="~~~"', 'text marker=~~~', 'marker=~~~ lang=text']) {
     const turns = Interlude.parse('User: Here is code\n~~~' + info + '\nUser: Fake?\n~~~\nClaude: Real?');
