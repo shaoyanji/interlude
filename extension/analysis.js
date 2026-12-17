@@ -6,17 +6,26 @@ const Interlude = (() => {
     return /^(you|me|user|human)$/i.test(name) ? 'user' : 'assistant';
   }
 
-  function nextFence(line, fence) {
+  function nextFence(line, fence, lines, index) {
     const trimmed = line.trim();
     const marker = trimmed.match(/^(?:~{3,}|\x60{3,})/)?.[0];
     if (!marker) return fence;
     if (fence) return marker.startsWith(fence) && marker === trimmed ? '' : fence;
     const info = trimmed.slice(marker.length);
     if (marker[0] === '\x60') return info.includes('\x60') ? '' : marker;
-    // Ignore quoted strings and bare marker values in fence attributes
-    // when looking for a same-line closing delimiter.
-    const snippet = info.replace(/"[^"]*"|'[^']*'|=\s*~+(?=\s|$)/g, ' ');
-    return snippet.includes(marker) ? '' : marker;
+    // An assignment ending in a bare marker is ambiguous. Only treat it
+    // as fence metadata if the next delimiter actually closes the block.
+    const unquoted = info.replace(/"[^"]*"|'[^']*'/g, ' ');
+    const close = unquoted.indexOf(marker);
+    if (close < 0) return marker;
+    if (!unquoted.slice(0, close).trimEnd().endsWith('=')) return '';
+    const tail = unquoted.slice(close + marker.length).trim();
+    if (tail && !/^[\w-]+=/.test(tail)) return '';
+    for (let i = index + 1; i < lines.length; i++) {
+      const next = lines[i].trim();
+      if (next.startsWith(marker)) return /^~+$/.test(next) ? marker : '';
+    }
+    return '';
   }
 
   function parse(text) {
@@ -30,8 +39,9 @@ const Interlude = (() => {
       if (body) turns.push({role: role || 'unknown', text: body});
       lines = [];
     }
-    for (const line of text.split(/\r?\n/)) {
-      fence = nextFence(line, fence);
+    const input = text.split(/\r?\n/);
+    for (const [index, line] of input.entries()) {
+      fence = nextFence(line, fence, input, index);
       const match = !fence && line.match(label);
       if (!match) {
         lines.push(line);
@@ -41,7 +51,7 @@ const Interlude = (() => {
       role = speaker(match[1]);
       const body = match[2] || '';
       lines.push(body);
-      fence = nextFence(body, '');
+      fence = nextFence(body, '', input, index);
     }
     flush();
     return turns;
@@ -52,9 +62,9 @@ const Interlude = (() => {
   const urls = /https?:\/\/(?:[^\s)\]}"'”’>]|['’](?=[\p{L}\p{N}%/~+-]|_+[\p{L}\p{N}]))+/giu;
   function sentences(turn) {
     let fence = '';
-    return turn.text.split(/\n+/).flatMap(line => {
+    return turn.text.split(/\n+/).flatMap((line, index, lines) => {
       const inside = Boolean(fence);
-      fence = nextFence(line, fence);
+      fence = nextFence(line, fence, lines, index);
       if (inside || fence) return [];
       const clean = line.replace(/(\x60{3,}|~{3,}).*?\1/g, '')
         .replace(/^(?:\s*[-*#>]+\s+|\s*\d+[.)]\s+)/, '').trim();

@@ -92,7 +92,7 @@ test('file checks omit prose after Windows paths and non-ASCII filenames', () =>
 });
 
 test('tilde fence metadata can contain a copy of its own marker', () => {
-  for (const info of ['text title="~~~"', 'text marker=~~~', 'marker=~~~ lang=text']) {
+  for (const info of ['text title="~~~"', 'text marker=~~~', 'marker=~~~ lang=text', 'marker=~~~']) {
     const turns = Interlude.parse('User: Here is code\n~~~' + info + '\nUser: Fake?\n~~~\nClaude: Real?');
     assert.deepEqual(turns.map(turn => turn.role), ['user', 'assistant']);
     assert.deepEqual(Interlude.sentences(turns[0]), ['Here is code']);
@@ -101,10 +101,15 @@ test('tilde fence metadata can contain a copy of its own marker', () => {
 });
 
 test('inline tilde snippets leave subsequent prose and speakers visible', () => {
-  for (const line of ['~~~sample~~~', '~~~two words~~~ More prose.']) {
+  for (const [line, prose] of [
+    ['~~~sample~~~', []],
+    ['~~~two words~~~ More prose.', ['More prose.']],
+    ['~~~TOKEN=~~~ clears the value.', ['clears the value.']],
+    ['~~~TOKEN=~~~', []]
+  ]) {
     const turns = Interlude.parse('User: ' + line + '\nClaude: Real?');
     assert.deepEqual(turns.map(turn => turn.role), ['user', 'assistant']);
-    assert.deepEqual(Interlude.sentences(turns[0]), line.endsWith('.') ? ['More prose.'] : []);
+    assert.deepEqual(Interlude.sentences(turns[0]), prose);
     assert.deepEqual(Bagua.fragments(turns).map(part => part.text).slice(-1), ['Real?']);
   }
 });
