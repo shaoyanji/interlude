@@ -829,7 +829,7 @@ function detect(text) {
   if (/^(?:\{|\[\s*(?:\{|\]))/.test(text)) return 'json';
   if (/^(?:\[\[(?:messages|chat_messages)\]\]|(?:format|messages|chat_messages)\s*=)/m.test(text)) return 'toml';
   if (/^(?:goals|history|messages|chat_messages)?\[\d+\]/m.test(text)) return 'toon';
-  if (/^(?:format:\s*['"]?interlude\/|(?:messages|chat_messages):|- (?:role|sender):)/m.test(text)) return 'yaml';
+  if (/^(?:format:\s*['"]?interlude|(?:messages|chat_messages):|- (?:role|sender):)/im.test(text)) return 'yaml';
   return 'text';
 }
 

@@ -47,9 +47,10 @@ export function read(text, format, {allowTranscript = false} = {}) {
   if (Array.isArray(data) || Array.isArray(data?.messages) || Array.isArray(data?.chat_messages)) {
     if (!data.format) return { messages: data };
   }
-  // A settings example can also declare a format. Only Interlude packets
-  // take precedence over a speaker heading in automatic mode.
-  if (allowTranscript && !/^interlude\//i.test(data?.format)) return null;
+  // Let the schema validate the version separator and number. Ordinary
+  // settings examples such as format = "markdown" remain dialogue.
+  const handoff = /^interlude/i.test(data?.format) || (data?.phase && Array.isArray(data?.goals));
+  if (allowTranscript && !handoff) return null;
   if (data?.format === 'interlude/1' || data?.format === 'interlude/2') {
     data.format = 'interlude/3';
     data.phase = 'resume';

@@ -271,6 +271,23 @@ test('ordinary format settings in headed dialogue are not packet declarations', 
   }
 });
 
+test('a mistyped handoff version leaves the active workspace intact', t => {
+  const {field, ingest, packet, submit} = workspace(t);
+  ingest('User: I want to keep this unsaved goal.');
+  const original = packet();
+  for (const format of ['toml', 'yaml']) {
+    field('new').onclick();
+    const content = '# User: plan\n' + formats[format].dump({...example, format: 'interlude-3'});
+    field('transcript').value = content;
+    submit('ingest');
+    assert.match(field('problem').textContent, /format.*schema/);
+    assert.equal(field('inputDialog').open, true);
+    assert.equal(field('transcript').value, content);
+    field('inputDialog').close();
+    assert.deepEqual(packet(), original);
+  }
+});
+
 test('Markdown speaker headings and bullets keep fenced examples in the transcript', t => {
   const {ingest, packet} = workspace(t);
   for (const opening of ['- I want an example.', 'Notes: I want an example.']) {
