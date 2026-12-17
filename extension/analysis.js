@@ -6,6 +6,14 @@ const Interlude = (() => {
     return /^(you|me|user|human)$/i.test(name) ? 'user' : 'assistant';
   }
 
+  function nextFence(line, fence) {
+    const trimmed = line.trim();
+    const marker = trimmed.match(/^(?:~{3,}|\x60{3,})/)?.[0];
+    if (!marker) return fence;
+    if (fence) return marker.startsWith(fence) && marker === trimmed ? '' : fence;
+    return trimmed.slice(marker.length).includes(marker) ? '' : marker;
+  }
+
   function parse(text) {
     if (Array.isArray(text)) return text;
     const turns = [];
@@ -18,9 +26,7 @@ const Interlude = (() => {
       lines = [];
     }
     for (const line of text.split(/\r?\n/)) {
-      const marker = line.trimStart().match(/^(?:~~~+|\x60{3,})/)?.[0];
-      if (marker && !fence) fence = marker;
-      else if (marker && marker.startsWith(fence)) fence = '';
+      fence = nextFence(line, fence);
       const match = !fence && line.match(label);
       if (!match) {
         lines.push(line);
@@ -30,7 +36,7 @@ const Interlude = (() => {
       role = speaker(match[1]);
       const body = match[2] || '';
       lines.push(body);
-      fence = body.match(/^(?:~~~+|\x60{3,})/)?.[0] || '';
+      fence = nextFence(body, '');
     }
     flush();
     return turns;
@@ -38,9 +44,13 @@ const Interlude = (() => {
 
   const segmenter = new Intl.Segmenter('en', {granularity: 'sentence'});
   function sentences(turn) {
-    const prose = turn.text.replace(/(?:\x60{3}[^]*?\x60{3}|~~~[^]*?~~~)/g, '');
-    return prose.split(/\n+/).flatMap(line => {
-      const clean = line.replace(/^(?:\s*[-*#>]+\s+|\s*\d+[.)]\s+)/, '').trim();
+    let fence = '';
+    return turn.text.split(/\n+/).flatMap(line => {
+      const inside = Boolean(fence);
+      fence = nextFence(line, fence);
+      if (inside || fence) return [];
+      const clean = line.replace(/(\x60{3,}|~{3,}).*?\1/g, '')
+        .replace(/^(?:\s*[-*#>]+\s+|\s*\d+[.)]\s+)/, '').trim();
       return Array.from(segmenter.segment(clean), part => part.segment.trim()).filter(Boolean);
     });
   }

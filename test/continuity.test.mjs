@@ -201,3 +201,15 @@ test('speaker-labelled transcripts take precedence over embedded packet examples
     assert.equal(packet().signals.messages, 2);
   }
 });
+
+test('nested Markdown fences keep code out of the audit and preserve following prose', t => {
+  const {ingest, packet} = workspace(t);
+  for (const mark of ['~', '\x60']) {
+    const outer = mark.repeat(4);
+    const inner = mark.repeat(3);
+    ingest(['User: Notes', outer + 'markdown', inner, 'User: Fake question?', inner,
+      'More code?', outer, 'Real question?', 'Claude: Hello.'].join('\n'));
+    assert.equal(packet().signals.messages, 2);
+    assert.deepEqual(packet().summary.questions, ['Real question?']);
+  }
+});
