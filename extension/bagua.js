@@ -40,12 +40,19 @@ const Bagua = (() => {
       if (prose !== text && !citation.test(prose) && /[\p{L}\p{N}]/u.test(text.replace(textTools.urls, ''))) return '';
     }
     const reference = cue ? text.slice(cue.index + cue[0].length) : text;
-    // Only carry a URL across a passive verb when it ends the subject.
-    const subject = cue && text.slice(0, cue.index).match(/^(.*?)\s+(?:was|were|is|are|been)\s+$/i);
-    const subjectLink = subject?.[1].match(textTools.urls)?.at(-1);
-    const passiveLink = subjectLink && subject[1].replace(/["'”’)>]+$/, '').endsWith(subjectLink) ? subjectLink : '';
-    const source = (cue && reference.match(namedFile)?.[0]) || reference.match(textTools.urls)?.[0] ||
-      passiveLink || (cue && reference.match(namedSource)?.[0]) || text.match(citation)?.[0] || '';
+    const passive = cue && text.slice(0, cue.index).match(/^(.*?)\s+(?:was|were|is|are|been)\s+$/i);
+    const subject = passive?.[1].split(/[,;]\s+/).at(-1);
+    const subjectLink = subject?.match(textTools.urls)?.at(-1);
+    let source;
+    if (subject && !/\b(?:against|with|using)\s+$/i.test(cue[0])) {
+      // With no explicit comparison, the source precedes the passive verb.
+      // Its outcome ("and passed") cannot itself be evidence.
+      source = subjectLink || subject.match(citation)?.[0] || '';
+    } else {
+      const directLink = subjectLink && subject.replace(/["'”’)>]+$/, '').endsWith(subjectLink);
+      source = (cue && reference.match(namedFile)?.[0]) || reference.match(textTools.urls)?.[0] ||
+        (directLink && subjectLink) || (cue && reference.match(namedSource)?.[0]) || text.match(citation)?.[0] || '';
+    }
     return source.replace(/ (?:shows?|says?|lists?|reports?|confirms?|records?|returned|found|showed)$/i, '')
       .replace(/[.,;]+$/, '').trim();
   }

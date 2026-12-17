@@ -72,6 +72,8 @@ test('passive checks and hyphenated cross-checks retain the reference they name'
   const url = 'https://example.org/report';
   for (const [check, source] of [
     [url + ' was checked and passed.', url],
+    [url + ' from yesterday was checked and passed.', url],
+    ['The report at ' + url + ' (version 2) was checked and passed.', url],
     [url + ' was verified against the criteria.', url],
     ['After reading ' + url + ', the values were checked against the spreadsheet.', 'the spreadsheet'],
     ['The figures on ' + url + ' for March were checked with my spreadsheet.', 'my spreadsheet'],
@@ -83,6 +85,14 @@ test('passive checks and hyphenated cross-checks retain the reference they name'
     assert.equal(result.events[1].source, source, check);
     assert.equal(result.events[2].source, source, check);
     assert.equal(result.pending.length, 0, check);
+  }
+});
+
+test('a passive verdict alone cannot supply its own source', () => {
+  for (const subject of ['It', 'After reading https://other.org, it']) {
+    const result = audit('Is there time?', subject + ' was checked and passed.', 'That means it fits.');
+    assert.equal(result.pending.length, 1);
+    assert.equal(result.events.at(-1).status, 'blocked');
   }
 });
 
