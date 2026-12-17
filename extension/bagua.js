@@ -127,6 +127,8 @@ const Bagua = (() => {
       if (focus) {
         questions.delete(focus.id);
       }
+      // Keep historical validation events, but require a new check after a halt.
+      for (const question of questions.values()) delete question.check;
       evidence = inference = null;
       halted = true;
       mode = 'yin';
