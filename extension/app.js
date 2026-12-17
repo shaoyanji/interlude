@@ -820,9 +820,12 @@ $('library').onclick = () => {
 function detect(text) {
   if (Interlude.startsWithSpeaker(text)) {
     if (!text.startsWith('#')) return 'text';
-    // A Markdown speaker heading can also be a YAML or TOML comment.
-    const first = text.split(/\r?\n/).find(line => !/^\s*(?:#.*|---\s*)?$/.test(line));
-    if (!first || Interlude.startsWithSpeaker(first) || !/^(?:[\w-]+\s*[:=]|\[\[|- )/.test(first)) return 'text';
+    // Leading headings can be packet comments. Only look for format markers
+    // before the first code example or unambiguous speaker turn.
+    const lines = text.split(/\r?\n/);
+    const boundary = lines.findIndex(line => /^\s*(?:~{3,}|\x60{3,})/.test(line) ||
+      (!line.trimStart().startsWith('#') && Interlude.startsWithSpeaker(line)));
+    if (boundary >= 0) text = lines.slice(0, boundary).join('\n');
   }
   if (/^(?:\{|\[\s*(?:\{|\]))/.test(text)) return 'json';
   if (/^(?:\[\[(?:messages|chat_messages)\]\]|(?:format|messages|chat_messages)\s*=)/m.test(text)) return 'toml';

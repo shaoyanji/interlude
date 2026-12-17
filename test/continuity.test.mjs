@@ -236,3 +236,13 @@ test('leading speaker-like comments do not turn a YAML packet into a transcript'
   ingest('# User: I want an example.\nClaude: Here it is.\n~~~yaml\n' + write(example, 'yaml') + '\n~~~');
   assert.equal(packet().signals.messages, 2);
 });
+
+test('Markdown speaker headings and bullets keep fenced examples in the transcript', t => {
+  const {ingest, packet} = workspace(t);
+  for (const opening of ['- I want an example.', 'Notes: I want an example.']) {
+    ingest(['## User', opening, '~~~yaml', 'messages:', '- role: user',
+      '  content: Fake question?', '~~~', 'Real question?', '## Claude', 'Hello.'].join('\n'));
+    assert.equal(packet().signals.messages, 2);
+    assert.deepEqual(packet().summary.questions, ['Real question?']);
+  }
+});
