@@ -264,7 +264,8 @@ test('commented packets keep validation errors in the open import dialog', t => 
 
 test('ordinary format settings in headed dialogue are not packet declarations', t => {
   const {ingest, packet} = workspace(t);
-  for (const setting of ['format = "markdown"', 'format = "json"']) {
+  for (const setting of ['format = "markdown"', 'format = "json"',
+    'format = "markdown"\nphase = "draft"\ngoals = ["Plan the week"]']) {
     ingest('# User: I want to write notes.\n# Claude: Try this setting.\n' + setting);
     assert.equal(packet().signals.messages, 2);
     assert.deepEqual(packet().goals, ['I want to write notes.']);

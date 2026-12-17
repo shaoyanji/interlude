@@ -49,7 +49,9 @@ export function read(text, format, {allowTranscript = false} = {}) {
   }
   // Let the schema validate the version separator and number. Ordinary
   // settings examples such as format = "markdown" remain dialogue.
-  const handoff = /^interlude/i.test(data?.format) || (data?.phase && Array.isArray(data?.goals));
+  const handoff = data?.format != null
+    ? /^interlude/i.test(data.format)
+    : data?.phase && Array.isArray(data?.goals);
   if (allowTranscript && !handoff) return null;
   if (data?.format === 'interlude/1' || data?.format === 'interlude/2') {
     data.format = 'interlude/3';
