@@ -109,6 +109,9 @@ test('file checks omit prose after Windows paths and non-ASCII filenames', () =>
 test('adjectives and URL paths cannot supply a check verb', () => {
   for (const description of [
     'I saw pre-checked boxes.',
+    'A \x60checked\x60 flag is present.',
+    'The code reads \x60if checked then accept\x60.',
+    'Rename the \x60source:\x60 field.',
     'I saw https://example.org/checked boxes here.',
     'The link https://example.org/cross-checked opens a page.'
   ]) {
@@ -134,6 +137,7 @@ test('Markdown styling preserves check verbs, named sources and links', () => {
     ['**Checked against the calendar.**', 'the calendar'],
     ['**Source:** the calendar.', 'the calendar'],
     ['I **checked** ' + link + '.', url],
+    ['I checked \x60results.csv\x60.', 'results.csv'],
     ['__Source:__ **the calendar**.', 'the calendar']
   ]) {
     const result = audit('Is there time?', check, 'That means it fits.');

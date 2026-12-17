@@ -31,16 +31,19 @@ const Bagua = (() => {
     // Interpret the destination of a Markdown citation and the words inside
     // emphasis. The original passage stays intact for the transcript.
     const text = passage.replace(/\[[^\]\n]*\]\((https?:\/\/[^\s)]+)\)/gi, '$1')
-      .replace(/(?<!\S)(\*{1,3}|_{1,3}|\x60+)(\S.*?)\1(?=[\s.,;:!?]|$)/g, '$2')
+      .replace(/(?<!\S)(\*{1,3}|_{1,3})(\S.*?)\1(?=[\s.,;:!?]|$)/g, '$2')
       .replace(/^(?:\*{1,3}|_{2,3})(?=\S)/, '');
-    const cue = text.match(checkCue) || text.match(attribution);
+    // Inline code can name a file after a check, but cannot supply the verb.
+    // Preserve offsets so the reference comes from the original wording.
+    const words = text.replace(/(\x60+).*?\1/g, code => 'x'.repeat(code.length));
+    const cue = words.match(checkCue) || words.match(attribution);
     if (!cue && inferCheck) {
       // A standalone link is a citation. In prose, use the same reporting
       // verbs for links as for documents, ignoring words in the URL itself.
       const prose = text.replace(textTools.urls, 'report');
       if (prose !== text && !citation.test(prose) && /[\p{L}\p{N}]/u.test(text.replace(textTools.urls, ''))) return '';
     }
-    const afterCue = cue ? text.slice(cue.index + cue[0].length) : text;
+    const afterCue = cue ? text.slice(cue.index + cue[0].length).replace(/(\x60+)(.*?)\1/g, '$2') : text;
     const preposition = cue && afterCue.match(comparison);
     const reference = preposition ? afterCue.slice(preposition[0].length) : afterCue;
     const passive = cue && text.slice(0, cue.index).match(/^(.*?)\s+(?:was|were|is|are|been)\s+$/i);
