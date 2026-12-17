@@ -34,3 +34,12 @@ test('checks and subsequent inferences keep complete source references', () => {
     assert.equal(events[1].source, source);
   }
 });
+
+test('a quoted URL followed by a synthesis resolves the question', () => {
+  for (const quote of ['"https://example.org."', '“https://example.org.”', '"https://example.org".']) {
+    const result = audit('Is it possible?', 'I checked ' + quote + ' That means it works.');
+    assert.deepEqual(result.events.map(event => event.glyph), ['☵', '☱', '☲']);
+    assert.equal(result.events[1].source, 'https://example.org');
+    assert.equal(result.pending.length, 0);
+  }
+});

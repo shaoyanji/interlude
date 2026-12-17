@@ -43,6 +43,7 @@ const Interlude = (() => {
   }
 
   const segmenter = new Intl.Segmenter('en', {granularity: 'sentence'});
+  const urls = /https?:\/\/[^\s)\]}"'”’>]+/gi;
   function sentences(turn) {
     let fence = '';
     return turn.text.split(/\n+/).flatMap(line => {
@@ -52,7 +53,7 @@ const Interlude = (() => {
       const clean = line.replace(/(\x60{3,}|~{3,}).*?\1/g, '')
         .replace(/^(?:\s*[-*#>]+\s+|\s*\d+[.)]\s+)/, '').trim();
       // Keep URL query punctuation from introducing a sentence boundary.
-      const masked = clean.replace(/https?:\/\/[^\s)\]]+/gi, url => url.replace(/[.?!](?=.)/g, 'x'));
+      const masked = clean.replace(urls, url => url.replace(/[.?!](?=.)/g, 'x'));
       return Array.from(segmenter.segment(masked), ({index, segment}) =>
         clean.slice(index, index + segment.length).trim()).filter(Boolean);
     });
@@ -191,6 +192,6 @@ const Interlude = (() => {
     return label.test(text.split(/\r?\n/, 1)[0]);
   }
 
-  return {parse, speaker, startsWithSpeaker, entropy, analyze, handoff, sentences, commitment, excerpt};
+  return {parse, speaker, startsWithSpeaker, urls, entropy, analyze, handoff, sentences, commitment, excerpt};
 })();
 if (typeof module !== 'undefined') module.exports = Interlude;

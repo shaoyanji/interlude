@@ -21,10 +21,10 @@ const Bagua = (() => {
   const synthesis = /\b(?:because|implies|suggests?|indicates?|this means|that means|given (?:that|the)|therefore|based on|evidence supports|points to|it follows|this shows|that leaves|which means)\b/i;
   const tension = /\b(?:still (?:blocked|stuck|unclear|unsure|waiting)|remains? (?:open|unresolved)|same (?:issue|problem)|unresolved|blocker|keeps? happening)\b/i;
   const final = /\b(?:in conclusion|we conclude|i conclude|conclusively|the answer is|final (?:answer|decision|conclusion)|this confirms|definitely|certainly|confirmed that)\b/i;
-  const citation = /https?:\/\/[^\s)\]]+|\b(?:[\w-]+\.)+(?:csv|pdf|json|txt|log|md)\b|\b(?:calendar|journal|diary|log|tracker|report|survey|test suite|tests?|study|records?|measurements?|analytics|spreadsheet|benchmark|notes|documentation) (?:shows?|showed|says?|lists?|reports?|records?|confirms?|passed|failed|found|returned|logged)\b/i;
-  const namedSource = /\b(?:according to|source:|tool:|checked (?:with )?|verified (?:using|with|against)|ran (?!out\b))\s*(https?:\/\/[^\s)\]]+|[^\s,;!?]+\.\w[\w-]*|(?:[^,;.!?\n]|\.(?=\w)){2,72})/i;
+  const citation = /\b(?:[\w-]+\.)+(?:csv|pdf|json|txt|log|md)\b|\b(?:calendar|journal|diary|log|tracker|report|survey|test suite|tests?|study|records?|measurements?|analytics|spreadsheet|benchmark|notes|documentation) (?:shows?|showed|says?|lists?|reports?|records?|confirms?|passed|failed|found|returned|logged)\b/i;
+  const namedSource = /\b(?:according to|source:|tool:|checked (?:with )?|verified (?:using|with|against)|ran (?!out\b))\s*([^\s,;!?]+\.\w[\w-]*|(?:[^,;.!?\n]|\.(?=\w)){2,72})/i;
   function provenance(text) {
-    const source = text.match(namedSource)?.[1] || text.match(citation)?.[0] || '';
+    const source = text.match(textTools.urls)?.[0] || text.match(namedSource)?.[1] || text.match(citation)?.[0] || '';
     return source.replace(/ (?:shows?|says?|lists?|reports?|confirms?|records?|returned|found|showed)$/i, '')
       .replace(/[.,;]+$/, '').trim();
   }
@@ -72,12 +72,12 @@ const Bagua = (() => {
     if (suspect.test(text)) return '☱';
     if (invalid.test(text)) return '☶';
     if (tension.test(text)) return '☴';
-    if (uncertain.test(text.replace(/https?:\/\/\S+/g, ''))) return '☵';
+    if (uncertain.test(text.replace(textTools.urls, ''))) return '☵';
     if (explicit) return explicit;
     if (textTools.commitment(text)) return '☳';
     if (final.test(text)) return '☰';
     if (synthesis.test(text)) return '☲';
-    if (citation.test(text) || namedSource.test(text)) return '☱';
+    if (provenance(text)) return '☱';
     return '';
   }
 
