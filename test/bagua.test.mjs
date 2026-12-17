@@ -36,11 +36,19 @@ test('checks and subsequent inferences keep complete source references', () => {
 });
 
 test('a quoted URL followed by a synthesis resolves the question', () => {
-  for (const quote of ['"https://example.org."', '“https://example.org.”', '"https://example.org".']) {
+  for (const quote of ['"https://example.org."', '“https://example.org.”', '"https://example.org".',
+    "'https://example.org.'", "'https://example.org'."]) {
     const result = audit('Is it possible?', 'I checked ' + quote + ' That means it works.');
     assert.deepEqual(result.events.map(event => event.glyph), ['☵', '☱', '☲']);
     assert.equal(result.events[1].source, 'https://example.org');
     assert.equal(result.pending.length, 0);
+  }
+});
+
+test('apostrophes inside URL paths survive validation and synthesis', () => {
+  for (const source of ["https://example.org/O'Brien/report?draft=1", 'https://example.org/it’s-ready']) {
+    const {events} = audit('I checked ' + source + '. That means it works.');
+    assert.deepEqual(events.map(event => event.source), [source, source]);
   }
 });
 
