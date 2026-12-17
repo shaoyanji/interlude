@@ -760,7 +760,8 @@ $('save').onclick = () => {
       ? {title, packet: Exchange.check({...imported, ...getPlan()}), full, savedAt}
       : {title, original, plan: getPlan(), full, summary: result.summary, editedFields: [...editedFields],
          changes, note: $('note').value, demo: isSample, savedAt};
-    localStorage.setItem(prefix + crypto.randomUUID(), JSON.stringify(snapshot));
+    const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    localStorage.setItem(prefix + id, JSON.stringify(snapshot));
     notify('Snapshot saved to your local library');
   } catch {
     notify('Local storage unavailable or full. Download the handoff to keep it.');

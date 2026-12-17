@@ -154,3 +154,14 @@ test('saving a compact export keeps the full imported audit available', t => {
   assert.deepEqual(packet().bagua, original.bagua);
   assert.deepEqual(packet().goals, ['Update the goal']);
 });
+
+test('snapshot keys work when HTTP hosting lacks randomUUID', t => {
+  const {field, ingest} = workspace(t);
+  const {crypto} = field('save').ownerDocument.defaultView;
+  crypto.randomUUID = undefined;
+  field('save').onclick();
+  ingest('You: A different conversation');
+  field('save').onclick();
+  field('library').onclick();
+  assert.equal(field('saved').children.length, 2);
+});
