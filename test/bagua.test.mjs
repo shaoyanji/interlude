@@ -109,6 +109,8 @@ test('file checks omit prose after Windows paths and non-ASCII filenames', () =>
 test('adjectives and URL paths cannot supply a check verb', () => {
   for (const description of [
     'I saw pre-checked boxes.',
+    'I verified withholding totals.',
+    'I verified withdrawals.',
     'A \x60checked\x60 flag is present.',
     'The code reads \x60if checked then accept\x60.',
     'Rename the \x60source:\x60 field.',
