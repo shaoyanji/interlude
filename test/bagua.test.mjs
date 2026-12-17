@@ -43,3 +43,10 @@ test('a quoted URL followed by a synthesis resolves the question', () => {
     assert.equal(result.pending.length, 0);
   }
 });
+
+test('tilde fence metadata can contain a copy of its own marker', () => {
+  const turns = Interlude.parse('User: Here is code\n~~~text title="~~~"\nUser: Fake?\n~~~\nClaude: Real?');
+  assert.deepEqual(turns.map(turn => turn.role), ['user', 'assistant']);
+  assert.deepEqual(Interlude.sentences(turns[0]), ['Here is code']);
+  assert.equal(turns[1].text, 'Real?');
+});

@@ -11,7 +11,9 @@ const Interlude = (() => {
     const marker = trimmed.match(/^(?:~{3,}|\x60{3,})/)?.[0];
     if (!marker) return fence;
     if (fence) return marker.startsWith(fence) && marker === trimmed ? '' : fence;
-    return trimmed.slice(marker.length).includes(marker) ? '' : marker;
+    // Only backtick fences forbid their delimiter character in the info string.
+    if (marker[0] === '\x60' && trimmed.slice(marker.length).includes('\x60')) return '';
+    return marker;
   }
 
   function parse(text) {
