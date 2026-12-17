@@ -13,9 +13,10 @@ const Interlude = (() => {
     if (fence) return marker.startsWith(fence) && marker === trimmed ? '' : fence;
     const info = trimmed.slice(marker.length);
     if (marker[0] === '\x60') return info.includes('\x60') ? '' : marker;
-    // A same-line closer denotes a snippet unless quoted in fence metadata.
-    const unquoted = info.replace(/"[^"]*"|'[^']*'/g, '');
-    return unquoted.includes(marker) ? '' : marker;
+    // Ignore quoted strings and bare marker values in fence attributes
+    // when looking for a same-line closing delimiter.
+    const snippet = info.replace(/"[^"]*"|'[^']*'|=\s*~+(?=\s|$)/g, ' ');
+    return snippet.includes(marker) ? '' : marker;
   }
 
   function parse(text) {

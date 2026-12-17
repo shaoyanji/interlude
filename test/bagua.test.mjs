@@ -69,10 +69,12 @@ test('a named check takes precedence over a link mentioned in passing', () => {
 });
 
 test('tilde fence metadata can contain a copy of its own marker', () => {
-  const turns = Interlude.parse('User: Here is code\n~~~text title="~~~"\nUser: Fake?\n~~~\nClaude: Real?');
-  assert.deepEqual(turns.map(turn => turn.role), ['user', 'assistant']);
-  assert.deepEqual(Interlude.sentences(turns[0]), ['Here is code']);
-  assert.equal(turns[1].text, 'Real?');
+  for (const info of ['text title="~~~"', 'text marker=~~~', 'marker=~~~ lang=text']) {
+    const turns = Interlude.parse('User: Here is code\n~~~' + info + '\nUser: Fake?\n~~~\nClaude: Real?');
+    assert.deepEqual(turns.map(turn => turn.role), ['user', 'assistant']);
+    assert.deepEqual(Interlude.sentences(turns[0]), ['Here is code']);
+    assert.equal(turns[1].text, 'Real?');
+  }
 });
 
 test('inline tilde snippets leave subsequent prose and speakers visible', () => {
