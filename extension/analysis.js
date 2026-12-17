@@ -11,9 +11,11 @@ const Interlude = (() => {
     const marker = trimmed.match(/^(?:~{3,}|\x60{3,})/)?.[0];
     if (!marker) return fence;
     if (fence) return marker.startsWith(fence) && marker === trimmed ? '' : fence;
-    // Only backtick fences forbid their delimiter character in the info string.
-    if (marker[0] === '\x60' && trimmed.slice(marker.length).includes('\x60')) return '';
-    return marker;
+    const info = trimmed.slice(marker.length);
+    if (marker[0] === '\x60') return info.includes('\x60') ? '' : marker;
+    // A same-line closer denotes a snippet unless quoted in fence metadata.
+    const unquoted = info.replace(/"[^"]*"|'[^']*'/g, '');
+    return unquoted.includes(marker) ? '' : marker;
   }
 
   function parse(text) {

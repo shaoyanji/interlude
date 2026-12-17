@@ -50,3 +50,12 @@ test('tilde fence metadata can contain a copy of its own marker', () => {
   assert.deepEqual(Interlude.sentences(turns[0]), ['Here is code']);
   assert.equal(turns[1].text, 'Real?');
 });
+
+test('inline tilde snippets leave subsequent prose and speakers visible', () => {
+  for (const line of ['~~~sample~~~', '~~~two words~~~ More prose.']) {
+    const turns = Interlude.parse('User: ' + line + '\nClaude: Real?');
+    assert.deepEqual(turns.map(turn => turn.role), ['user', 'assistant']);
+    assert.deepEqual(Interlude.sentences(turns[0]), line.endsWith('.') ? ['More prose.'] : []);
+    assert.deepEqual(Bagua.fragments(turns).map(part => part.text).slice(-1), ['Real?']);
+  }
+});
