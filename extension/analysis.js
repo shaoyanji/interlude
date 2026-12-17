@@ -1,0 +1,174 @@
+// Keep the analysis independent of the DOM so new signals can be added and tested separately.
+const Interlude = (() => {
+  const label = /^\s*(?:#{1,6}\s+)?(?:\[\d{1,2}:\d\d(?: [ap]m)?\]\s*)?(?:\*\*)?(you|me|user|human|claude|assistant)(?: said| responded| replied)?(?:\*\*)?\s*(?::(?:\*\*)?\s*(.*)|$)/i;
+
+  function parse(text) {
+    const turns = [];
+    let role = null;
+    let lines = [];
+    let fence = '';
+    function flush() {
+      const body = lines.join('\n').trim();
+      if (body) turns.push({role: role || 'unknown', text: body});
+      lines = [];
+    }
+    for (const line of text.split(/\r?\n/)) {
+      const marker = line.trimStart().match(/^(?:~~~+|\x60{3,})/)?.[0];
+      if (marker && !fence) fence = marker;
+      else if (marker && marker.startsWith(fence)) fence = '';
+      const match = !fence && line.match(label);
+      if (!match) {
+        lines.push(line);
+        continue;
+      }
+      flush();
+      role = /^(assistant|claude)$/i.test(match[1]) ? 'assistant' : 'user';
+      const body = match[2] || '';
+      lines.push(body);
+      fence = body.match(/^(?:~~~+|\x60{3,})/)?.[0] || '';
+    }
+    flush();
+    return turns;
+  }
+
+  const segmenter = new Intl.Segmenter('en', {granularity: 'sentence'});
+  function sentences(turn) {
+    const prose = turn.text.replace(/(?:\x60{3}[^]*?\x60{3}|~~~[^]*?~~~)/g, '');
+    return prose.split(/\n+/).flatMap(line => {
+      const clean = line.replace(/^(?:\s*[-*#>]+\s+|\s*\d+[.)]\s+)/, '').trim();
+      return Array.from(segmenter.segment(clean), part => part.segment.trim()).filter(Boolean);
+    });
+  }
+
+  function words(text) {
+    return text.normalize('NFC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu) || [];
+  }
+
+  function entropy(tokens) {
+    const counts = new Map();
+    for (const word of tokens) counts.set(word, (counts.get(word) || 0) + 1);
+    let bits = 0;
+    for (const count of counts.values()) {
+      const p = count / tokens.length;
+      bits -= p * Math.log2(p);
+    }
+    return Number(bits.toFixed(3));
+  }
+
+  const decision = /\b(?:let['’]s|we(?:['’]ll| will)|i(?:['’]ll| will)|i(?:['’]ve)? (?:decided|chose|choose|picked)|we (?:decided|chose|agreed)|go with|my decision is|the plan is|stick with)\b/i;
+  const goal = /\b(?:i|we) (?:really )?(?:want|need|aim|hope|plan|would like)|\b(?:my|our|the) goal\b|\bi['’]m (?:trying|looking|building|working)|\bhelp me\b/i;
+  const question = text => /[?？]\s*["'”’)]?$/.test(text);
+  const commitment = text => !question(text) && decision.test(text) && !/^(if |maybe |what if |should |could )/i.test(text);
+
+  // Ordered rules: a specific request in the last sentence takes priority.
+  const intentRules = [
+    ['Troubleshoot', /\b(?:bug|broken|debug|fail(?:s|ure|ing|ed)?|error|fix|wrong|doesn['’]t work|stuck)\b/i],
+    ['Compare', /\b(?:compare|versus|vs|better|trade[- ]?offs?|pros and cons|which|between)\b/i],
+    ['Refine', /\b(?:revise|instead|improve|refine|shorter|simplify|rewrite|change|adjust|actually|update|too (?:much|long|complex))\b/i],
+    ['Decide', decision],
+    ['Plan', /\b(?:plan|routine|schedule|roadmap|next steps?|how (?:should|can|do) (?:i|we)|strategy|start|habit)\b/i],
+    ['Create', /\b(?:build|implement|draft|create|generate|write|design|make|code|develop|app|prototype)\b/i],
+    ['Explore', /\b(?:what|why|explain|idea|how|understand|learn|explore|brainstorm|curious)\b|\?/i]
+  ];
+
+  function classify(parts) {
+    for (const part of parts.slice().reverse()) {
+      const found = intentRules.find(([, pattern]) => pattern.test(part));
+      if (found) return found[0];
+    }
+    return 'Unclear';
+  }
+
+  const prompts = {
+    Troubleshoot: 'What did you observe, and what would you expect after a fix?',
+    Compare: 'Which trade-off matters most to you, and why?',
+    Refine: 'If you could change just one part of the plan, what would it be?',
+    Decide: 'What would make you reconsider your latest decision?',
+    Plan: 'What’s the smallest step you could try before your next conversation?',
+    Create: 'What would make the first version useful enough to try?',
+    Explore: 'Which assumption would you most like to test next?',
+    Unclear: 'What do you want to get out of your next conversation?'
+  };
+
+  function excerpt(sentence) {
+    if (!sentence) return '';
+    const chars = Array.from(sentence);
+    return chars.length > 300 ? chars.slice(0, 299).join('') + '…' : sentence;
+  }
+
+  function recent(lines, limit) {
+    return [...new Set(lines.map(excerpt).reverse())].slice(0, limit).reverse();
+  }
+
+  function analyze(text) {
+    const turns = parse(text);
+    if (!turns.length) throw new Error('Paste some conversation text first.');
+    const users = turns.filter(t => t.role === 'user');
+    const replies = turns.filter(t => t.role === 'assistant');
+    const userParts = users.map(sentences);
+    const requests = userParts.flat();
+    const unlabelled = turns.filter(t => t.role === 'unknown');
+    const source = users.length ? requests : unlabelled.flatMap(sentences);
+    const intents = userParts.map(classify);
+    const intent = intents.at(-1) || 'Unclear';
+    const lastReply = replies.at(-1);
+    const answer = lastReply ? sentences(lastReply).filter(line => !question(line)) : [];
+    const aim = requests.find(line => goal.test(line) && !question(line));
+    const summary = {
+      goal: excerpt(aim),
+      opening: aim ? '' : excerpt(source[0] || users[0]?.text || unlabelled[0]?.text),
+      decisions: recent(requests.filter(line => line !== aim && commitment(line)), 4),
+      questions: recent(source.filter(question), 3),
+      assistant_excerpt: excerpt(answer.find(line => words(line).length >= 6) || answer[0] || lastReply?.text),
+      latest_user_excerpt: excerpt(requests.at(-1))
+    };
+    const highlights = [summary.goal, ...summary.decisions, ...summary.questions];
+    if (highlights.includes(summary.opening)) summary.opening = '';
+    if (highlights.includes(summary.latest_user_excerpt) || summary.opening === summary.latest_user_excerpt) {
+      summary.latest_user_excerpt = '';
+    }
+    const counts = {user: 0, assistant: 0, unknown: 0};
+    const tokens = turns.flatMap(turn => {
+      const list = words(turn.text);
+      counts[turn.role] += list.length;
+      return list;
+    });
+    const series = [];
+    const width = 32;
+    if (tokens.length > width) {
+      const points = Math.min(24, tokens.length - width + 1);
+      for (let i = 0; i < points; i++) {
+        const start = Math.round(i * (tokens.length - width) / (points - 1));
+        series.push({start, bits: entropy(tokens.slice(start, start + width))});
+      }
+    }
+    const metrics = {
+      messages: turns.length,
+      words: tokens.length,
+      words_by_role: counts,
+      unique_words: new Set(tokens).size,
+      shannon_bits_per_word: entropy(tokens),
+      first_intent: intents[0] || 'Unclear',
+      latest_intent: intent
+    };
+    let prompt = prompts[intent];
+    if (summary.decisions.length && intent === 'Refine') {
+      prompt = 'Looking back at your goal, which decision would you reconsider first?';
+    }
+    return {turns, summary, metrics, intents, series, prompt};
+  }
+
+  function handoff(result, title, note) {
+    const summary = Object.fromEntries(Object.entries(result.summary).filter(([, value]) => value.length));
+    return {
+      format: 'interlude/1',
+      title,
+      summary,
+      reflection: {prompt: result.prompt, note: note.trim()},
+      signals: result.metrics
+    };
+  }
+
+  return {parse, entropy, analyze, handoff, sentences, commitment, excerpt};
+})();
+if (typeof module !== 'undefined') module.exports = Interlude;
