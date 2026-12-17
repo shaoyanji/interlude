@@ -22,7 +22,8 @@ const Bagua = (() => {
   const tension = /\b(?:still (?:blocked|stuck|unclear|unsure|waiting)|remains? (?:open|unresolved)|same (?:issue|problem)|unresolved|blocker|keeps? happening)\b/i;
   const final = /\b(?:in conclusion|we conclude|i conclude|conclusively|the answer is|final (?:answer|decision|conclusion)|this confirms|definitely|certainly|confirmed that)\b/i;
   const citation = /\b(?:[\w-]+\.)+(?:csv|pdf|json|txt|log|md)\b|\b(?:calendar|journal|diary|log|tracker|report|survey|test suite|tests?|study|records?|measurements?|analytics|spreadsheet|benchmark|notes|documentation) (?:shows?|showed|says?|lists?|reports?|records?|confirms?|passed|failed|found|returned|logged)\b/i;
-  const checkCue = /(?<!\S)(?:(?:cross-|double-)?checked(?:\s+(?:(?:it\s+)?(?:with|against)\s+)?|(?=[.!?]?$))|verified\s+(?:(?:using|with|against)\s+|(?=https?:\/\/))|ran\s+(?!out\b))/i;
+  const checkCue = /(?<!\S)(?:(?:cross-|double-)?checked(?=\s|[.!?]?$)|verified(?=\s+(?:using|with|against|https?:\/\/))|ran(?!\s+out\b)(?=\s))\s*/i;
+  const comparison = /^(?:it\s+)?(?:with|against|using)\s+/i;
   const attribution = /(?<!\S)(?:according to\b|source:|tool:)\s*/i;
   const namedFile = /^(?:[a-z]:)?[\p{L}\p{M}\p{N}_.\/\\-]+\.[\p{L}\p{N}_-]+(?=\s|[.,;!?]|$)/iu;
   const namedSource = /^(?:[^,;.!?\n]|\.(?=\w)){2,72}/;
@@ -39,12 +40,14 @@ const Bagua = (() => {
       const prose = text.replace(textTools.urls, 'report');
       if (prose !== text && !citation.test(prose) && /[\p{L}\p{N}]/u.test(text.replace(textTools.urls, ''))) return '';
     }
-    const reference = cue ? text.slice(cue.index + cue[0].length) : text;
+    const afterCue = cue ? text.slice(cue.index + cue[0].length) : text;
+    const preposition = cue && afterCue.match(comparison);
+    const reference = preposition ? afterCue.slice(preposition[0].length) : afterCue;
     const passive = cue && text.slice(0, cue.index).match(/^(.*?)\s+(?:was|were|is|are|been)\s+$/i);
     const subject = passive?.[1].split(/[,;]\s+/).at(-1);
     const subjectLink = subject?.match(textTools.urls)?.at(-1);
     let source;
-    if (subject && !/\b(?:against|with|using)\s+$/i.test(cue[0])) {
+    if (subject && !preposition) {
       // With no explicit comparison, the source precedes the passive verb.
       // Its outcome ("and passed") cannot itself be evidence.
       source = subjectLink || subject.match(citation)?.[0] || '';

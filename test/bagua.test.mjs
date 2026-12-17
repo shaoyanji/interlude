@@ -77,6 +77,9 @@ test('passive checks and hyphenated cross-checks retain the reference they name'
     [url + ' was verified against the criteria.', url],
     ['After reading ' + url + ', the values were checked against the spreadsheet.', 'the spreadsheet'],
     ['The figures on ' + url + ' for March were checked with my spreadsheet.', 'my spreadsheet'],
+    ['The figures were checked using the spreadsheet.', 'the spreadsheet'],
+    ['The figures were checked using ' + url + '.', url],
+    ['The figures were verified using totals.csv.', 'totals.csv'],
     ['I cross-checked against the calendar.', 'the calendar'],
     ['I cross-checked it with the calendar.', 'the calendar']
   ]) {
