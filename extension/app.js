@@ -887,5 +887,6 @@ $('sendPrompt').onclick = () => {
   $('copy').onclick();
 };
 for (const field of planFields) $(field).oninput = updateOutput;
-$('install').hidden = location.protocol === 'chrome-extension:';
+const installed = /^(?:chrome|moz)-extension:$/.test(location.protocol);
+for (const id of ['install', 'installFirefox']) $(id).hidden = installed;
 load(sample, 'A morning writing ritual', true);

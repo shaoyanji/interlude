@@ -24,14 +24,15 @@ npm test
 npm run preview
 ```
 
-The build compiles the schema validator ahead of time for Manifest V3, bundles format libraries and includes their license notices. The site and extension share the entry page in `extension/index.html`. Run `npm run build` after edits. Load the built directory so the compiled codecs are available.
+The build compiles the schema validator ahead of time for Manifest V3, bundles format libraries and includes their license notices. It writes the Chrome extension to `dist/extension` and the Firefox extension to `dist/firefox`. The site and both extensions share the entry page in `extension/index.html`. Run `npm run build` after edits. Load a built directory so the compiled codecs are available.
 
 ## Shipping options
 
 - **Chrome unpacked** — extract `dist/site/interlude.zip` or use `dist/extension`. In `chrome://extensions`, enable Developer mode, select Load unpacked and choose the folder containing the manifest.
-- **GitHub Pages** — set Settings → Pages → Source to GitHub Actions. Run **Ship Interlude** from the default branch with **Publish GitHub Pages** selected. It builds and tests the site before deploying `dist/site`. All links resolve relative to the project path. The site includes the extension download, `index.html`, `llm.txt`, `llms.txt`, the schema and an example.
+- **Firefox** — extract `dist/site/interlude-firefox.zip` or use `dist/firefox`. Open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on** and choose `manifest.json`. The Firefox manifest uses a Gecko event page and the fixed ID `interlude@shaoyanji.github.io`. A permanent install needs a signed build through [addons.mozilla.org](https://addons.mozilla.org/developers/).
+- **GitHub Pages** — set Settings → Pages → Source to GitHub Actions. Run **Ship Interlude** from the default branch with **Publish GitHub Pages** selected. It builds and tests the site before deploying `dist/site`. All links resolve relative to the project path. The site includes the Chrome and Firefox extension downloads, `index.html`, `llm.txt`, `llms.txt`, the schema and an example.
 - **Other static hosting** — extract `dist/interlude-pages.zip` into any static web root. All runtime dependencies ship with the app.
-- **Versioned release** — set matching package and manifest versions, refresh the lockfile and push a matching tag such as `v3.0.0`. **Ship Interlude** prepares a draft GitHub Release with both archives and SHA-256 sums. Verify the download and publish the draft when ready.
+- **Versioned release** — set matching package and manifest versions, refresh the lockfile and push a matching tag such as `v3.0.0`. **Ship Interlude** prepares a draft GitHub Release with the Chrome, Firefox and Pages archives and SHA-256 sums. Verify the download and publish the draft when ready.
 - **Chrome Web Store** — upload the extension ZIP to the developer dashboard. Supply the store listing, screenshots, data disclosures and support details. Submit for review separately. [Chrome publishing guide](https://developer.chrome.com/docs/webstore/publish)
 
 The workflow also provides downloadable build artifacts on pull requests, pushes to master and manual runs. Verify downloaded archives from the same folder with `sha256sum -c SHA256SUMS`.

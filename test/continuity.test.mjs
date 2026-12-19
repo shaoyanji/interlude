@@ -129,13 +129,21 @@ test('Pages and extension ship runtime dependencies and discovery files', () => 
   for (const element of document.querySelectorAll('[src], [href]')) {
     const file = element.getAttribute('href') || element.getAttribute('src');
     assert.ok(readFileSync('dist/site/' + file).length);
-    if (file !== 'interlude.zip') assert.ok(readFileSync('dist/extension/' + file).length);
+    if (!['interlude.zip', 'interlude-firefox.zip'].includes(file)) assert.ok(readFileSync('dist/extension/' + file).length);
   }
   assert.equal(assets('llm.txt'), assets('llms.txt'));
   const manifest = JSON.parse(readFileSync('dist/extension/manifest.json'));
   for (const file of [manifest.background.service_worker, ...Object.values(manifest.icons)]) {
     assert.ok(readFileSync('dist/extension/' + file).length);
   }
+  const firefox = JSON.parse(readFileSync('dist/firefox/manifest.json'));
+  assert.equal(firefox.version, manifest.version);
+  assert.deepEqual(firefox.background.scripts, [manifest.background.service_worker]);
+  assert.ok(firefox.browser_specific_settings.gecko.id);
+  for (const file of [...firefox.background.scripts, ...Object.values(firefox.icons)]) {
+    assert.ok(readFileSync('dist/firefox/' + file).length);
+  }
+  assert.ok(readFileSync('dist/site/interlude-firefox.zip').length);
 });
 
 test('saving a compact export keeps the full imported audit available', t => {

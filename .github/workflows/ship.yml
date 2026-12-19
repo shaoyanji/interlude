@@ -34,7 +34,7 @@ jobs:
       - name: Stage release assets
         run: |
           mkdir artifacts
-          cp dist/site/interlude.zip dist/interlude-pages.zip dist/SHA256SUMS artifacts/
+          cp dist/site/interlude.zip dist/site/interlude-firefox.zip dist/interlude-pages.zip dist/SHA256SUMS artifacts/
           cd artifacts
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
@@ -76,4 +76,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes interlude.zip interlude-pages.zip SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes interlude.zip interlude-firefox.zip interlude-pages.zip SHA256SUMS

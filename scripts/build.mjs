@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { relative, sep } from 'node:path';
 
 const output = 'dist/extension';
+const firefox = 'dist/firefox';
 const web = 'dist/site';
 await rm('dist', {recursive: true, force: true});
 await mkdir(output, {recursive: true});
@@ -20,7 +21,7 @@ await build({
   bundle: true,
   globalName: 'Exchange',
   platform: 'browser',
-  target: 'chrome110',
+  target: ['chrome110', 'firefox109'],
   minify: true,
   legalComments: 'eof'
 });
@@ -38,6 +39,15 @@ await cp('extension', output, {recursive: true});
 await cp('site', output, {recursive: true});
 await cp('site/llm.txt', output + '/llms.txt');
 await cp(output, web, {recursive: true, filter: path => !/(manifest\.json|open\.js)$/.test(path)});
+await cp(output, firefox, {recursive: true});
+const firefoxManifest = {
+  ...manifest,
+  background: {scripts: [manifest.background.service_worker]},
+  browser_specific_settings: {
+    gecko: {id: 'interlude@shaoyanji.github.io', strict_min_version: '109.0'}
+  }
+};
+await writeFile(firefox + '/manifest.json', JSON.stringify(firefoxManifest, null, 2) + '\n');
 
 async function archive(root, filename) {
   const entries = {};
@@ -52,6 +62,7 @@ async function archive(root, filename) {
 }
 
 const extensionHash = await archive(output, web + '/interlude.zip');
+const firefoxHash = await archive(firefox, web + '/interlude-firefox.zip');
 const websiteHash = await archive(web, 'dist/interlude-pages.zip');
-await writeFile('dist/SHA256SUMS', extensionHash + '\n' + websiteHash + '\n');
-console.log('Interlude ' + version + ' built in ' + web + ' and ' + output);
+await writeFile('dist/SHA256SUMS', extensionHash + '\n' + firefoxHash + '\n' + websiteHash + '\n');
+console.log('Interlude ' + version + ' built in ' + web + ', ' + output + ' and ' + firefox);
